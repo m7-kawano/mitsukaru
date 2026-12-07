@@ -31,3 +31,40 @@ button, a, input, label { touch-action: manipulation; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ---- タイポグラフィ（日本語の見た目） ---- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { line-height: 1.7; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+/* 文節の途中で改行しない・1文字だけの行（孤立行）を避ける（対応ブラウザのみ。非対応でも崩れない） */
+body { word-break: auto-phrase; line-break: strict; overflow-wrap: anywhere; }
+p, li, dd { text-wrap: pretty; }
+h1, h2, h3 { text-wrap: balance; font-feature-settings: "palt"; letter-spacing: 0.01em; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* ---- スクリーンリーダー用／スキップリンク ---- */
+.skip-link { position: absolute; left: 8px; top: -64px; z-index: 100; background: var(--color-navy-900); color: #fff; font-weight: 700; padding: 12px 16px; border-radius: 12px; transition: top .15s; }
+.skip-link:focus { top: 8px; }
+main:focus { outline: none; }
+
+/* ---- 動き（動きを減らす設定の人には上のルールで止まる） ---- */
+@keyframes screen-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+.anim-screen { animation: screen-in .22s ease-out; }
+.anim-sheet { animation: sheet-up .22s ease-out; }
+.anim-fade { animation: fade-in .18s ease-out; }
+.anim-pop { animation: pop-in .18s ease-out; }
+.shimmer { position: relative; overflow: hidden; }
+.shimmer::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgb(255 255 255 / .65), transparent); animation: shimmer 1.4s infinite; }
+
+/* ---- スライダー（つまみを大きく、トラックを見やすく） ---- */
+input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 9999px; background: var(--color-navy-100); }
+input[type="range"]::-moz-range-track { height: 8px; border-radius: 9999px; background: var(--color-navy-100); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 9999px; background: #fff; border: 3px solid var(--color-blue-600); box-shadow: 0 1px 4px rgb(18 26 51 / .25); }
+input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 9999px; background: #fff; border: 3px solid var(--color-blue-600); box-shadow: 0 1px 4px rgb(18 26 51 / .25); }
+
+/* ---- 横向きスマホ・ノッチ端末で内容が隠れないように ---- */
+.safe-x { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
