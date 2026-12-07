@@ -25,7 +25,7 @@ input[type="range"] { accent-color: var(--color-blue-600); }
 /* ダブルタップでの拡大を防ぎ、タップの反応を速くする */
 button, a, input, label { touch-action: manipulation; }
 /* キーボード操作時だけ、今どこを選んでいるかを明確に表示（PC向け） */
-:focus-visible { outline: 3px solid var(--color-blue-600); outline-offset: 2px; border-radius: 8px; }
+:focus-visible { outline: 3px solid var(--color-blue-600); outline-offset: 2px; }
 :focus:not(:focus-visible) { outline: none; }
 /* 動きを減らす設定の人にはアニメーションを止める */
 @media (prefers-reduced-motion: reduce) {
@@ -36,9 +36,8 @@ button, a, input, label { touch-action: manipulation; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { line-height: 1.7; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 /* 文節の途中で改行しない・1文字だけの行（孤立行）を避ける（対応ブラウザのみ。非対応でも崩れない） */
-body { word-break: auto-phrase; line-break: strict; overflow-wrap: anywhere; }
-p, li, dd { text-wrap: pretty; }
-h1, h2, h3 { text-wrap: balance; font-feature-settings: "palt"; letter-spacing: 0.01em; }
+body { line-break: strict; overflow-wrap: anywhere; }
+h1, h2, h3 { word-break: auto-phrase; text-wrap: balance; font-feature-settings: "palt"; letter-spacing: 0.01em; }
 .tabular-nums { font-variant-numeric: tabular-nums; }
 
 /* ---- スクリーンリーダー用／スキップリンク ---- */
@@ -56,6 +55,8 @@ main:focus { outline: none; }
 .anim-sheet { animation: sheet-up .22s ease-out; }
 .anim-fade { animation: fade-in .18s ease-out; }
 .anim-pop { animation: pop-in .18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .shimmer::after { animation: none !important; display: none; } }
+html { scroll-padding-top: 4.5rem; scroll-padding-bottom: 9rem; }
 .shimmer { position: relative; overflow: hidden; }
 .shimmer::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgb(255 255 255 / .65), transparent); animation: shimmer 1.4s infinite; }
 

@@ -26,7 +26,7 @@ export const TermContext = createContext<(k: TermKey) => void>(() => {})
 export function Term({ k, children }: { k: TermKey; children?: ReactNode }) {
   const open = useContext(TermContext)
   return (
-    <button type="button" onClick={(e) => { e.stopPropagation(); open(k) }} aria-label={`${k}の説明を見る`}
+    <button type="button" onClick={(e) => { e.stopPropagation(); open(k) }} aria-haspopup="dialog" aria-label={`${typeof children === 'string' ? children : k}、用語の説明を見る`}
       className="inline-flex items-center gap-0.5 py-3 -my-3 underline decoration-dotted decoration-navy-500/60 underline-offset-4 text-left">
       {children ?? k}
       <CircleHelp size={14} strokeWidth={2} className="text-blue-600 shrink-0" />
@@ -39,8 +39,8 @@ export function Btn({ children, onClick, variant = 'primary', className = '', di
   className?: string; disabled?: boolean; ariaPressed?: boolean
 }) {
   const styles = {
-    primary: 'bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800 disabled:bg-navy-200',
-    secondary: 'bg-white text-navy-800 border border-navy-200 hover:bg-navy-50 active:bg-navy-100 disabled:opacity-50',
+    primary: 'bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800 disabled:bg-navy-300',
+    secondary: 'bg-white text-navy-800 border border-navy-300 hover:bg-navy-50 active:bg-navy-100 disabled:opacity-50',
     ghost: 'text-blue-700 hover:bg-blue-50',
     danger: 'bg-white text-red-700 border border-red-200 hover:bg-red-50 active:bg-red-100',
   }[variant]
@@ -55,7 +55,7 @@ export function Btn({ children, onClick, variant = 'primary', className = '', di
 export function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={`min-h-11 px-4 rounded-full text-sm font-bold border whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${active ? 'bg-navy-800 text-white border-navy-800' : 'bg-white text-navy-700 border-navy-200 hover:bg-navy-50'}`}>
+      className={`min-h-11 px-4 rounded-full text-sm font-bold border whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${active ? 'bg-navy-800 text-white border-navy-800' : 'bg-white text-navy-700 border-navy-300 hover:bg-navy-50'}`}>
       {active && <Check size={16} strokeWidth={2.5} />}
       {children}
     </button>
@@ -173,7 +173,7 @@ export function AppHeader({ title, onBack }: { title: string; onBack?: () => voi
       {!onBack && (
         <span className="lg:hidden pl-2 inline-flex items-center gap-1.5 font-bold text-navy-800"><Compass size={20} strokeWidth={2} className="text-blue-600" />ミツカル</span>
       )}
-      <h1 className={`flex-1 min-w-0 truncate font-bold text-navy-900 text-base lg:text-lg ${onBack ? '' : 'invisible lg:visible'}`}>{title}</h1>
+      <h1 className={`flex-1 min-w-0 font-bold text-navy-900 text-base lg:text-lg ${onBack ? '' : 'sr-only lg:not-sr-only'}`}>{title}</h1>
     </header>
   )
 }
