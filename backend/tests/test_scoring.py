@@ -1,6 +1,5 @@
 from app.catalog import catalog
-from app.schemas import ConditionPrefs, LocationPref
-from app.scoring import calc_axes, clarity, evaluate_condition, evaluate_metrics, match, rank
+from app.scoring import calc_axes, clarity, match, rank
 
 from .conftest import CHALLENGE, STABLE
 
@@ -28,41 +27,20 @@ def test_clarity():
     assert clarity(STABLE)["level"] == "clear"
 
 
-def test_conditions():
-    kaname = catalog.get("kaname")
-    kotoha = catalog.get("kotoha")
-    p = ConditionPrefs(salary=650, location=LocationPref(regions=["関西"], noRelocation=True), remote="full")
-    assert evaluate_condition(kaname, "salary", p)["status"] == "partial"   # 600万円 / 希望650万円
-    assert evaluate_condition(kaname, "location", p)["status"] == "unmet"   # 関西に拠点なし・転勤あり
-    assert evaluate_condition(kotoha, "location", p)["status"] == "met"     # フルリモート可・転勤なし
-    assert evaluate_condition(kaname, "remote", p)["status"] == "partial"   # 一部可
-
-
-def test_match_breakdown_and_ranking_changes_with_answers():
-    p = ConditionPrefs(holidays=125)
-    m = match(catalog.get("aoki"), calc_axes(STABLE, catalog), ["IT・ソフトウェア"], p, catalog)
-    assert {c["key"] for c in m["components"]} == {"values", "conditions", "industry"}
-    assert abs(sum(c["weight"] for c in m["components"]) - 1) < 0.02
+def test_match_and_ranking_changes_with_answers():
+    m = match(catalog.get("sier"), calc_axes(STABLE, catalog), catalog)
+    assert 0 <= m["score"] <= 100 and len(m["axes"]) == 6
     assert m["reason"].endswith("と合いそうです")
 
     def top(answers):
-        return rank(catalog.companies(), calc_axes(answers, catalog), [], ConditionPrefs(), catalog, None, [], "match")[0]["company"]["id"]
+        return rank(catalog.industries(), calc_axes(answers, catalog), catalog)[0]["industry"]["id"]
     assert top(STABLE) != top(CHALLENGE)
 
 
-def test_rank_filters_and_sorts():
-    axes = calc_axes(STABLE, catalog)
-    games = rank(catalog.companies(), axes, [], ConditionPrefs(), catalog, "ゲーム", [], "match")
-    assert {r["company"]["id"] for r in games} == {"hoshinome", "minamo"}
-    growth = rank(catalog.companies(), axes, [], ConditionPrefs(), catalog, None, [], "growth")
-    assert growth[0]["company"]["id"] == "hoshinome"
-    remote = rank(catalog.companies(), axes, [], ConditionPrefs(), catalog, None, ["remote"], "match")
-    assert "shizuku" not in {r["company"]["id"] for r in remote}
-
-
-def test_metrics_vs_industry_average():
-    c = catalog.get("lupinus")
-    ev = {e["key"]: e for e in evaluate_metrics(c, catalog.benchmark(c["industry"]), "x")}
-    assert ev["opMargin"]["level"] == "caution"
-    assert ev["revenue"]["level"] == "good"
-    assert ev["opMargin"]["industryAvg"] == catalog.benchmark("IT・ソフトウェア")["opMargin"]
+def test_industry_data_is_complete():
+    inds = catalog.industries()
+    assert [i["id"] for i in inds] == ["it-consulting", "web-saas", "telecom-infra", "sier", "entertainment", "game"]
+    for i in inds:
+        assert set(i["traits"]) == {a["key"] for a in catalog.meta["axes"]}
+        assert set(i["reasons"]) <= set(i["traits"])
+        assert i["feature"] and i["fit"] and i["caution"]

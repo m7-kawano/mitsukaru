@@ -1,5 +1,5 @@
 {
-  "_note": "診断・条件・業界平均などのマスターデータ（業界平均はサンプル値）",
+  "_note": "診断のマスターデータ（軸・質問・回答の段階）",
   "axes": [
     {
       "key": "stability",
@@ -100,96 +100,5 @@
     "どちらともいえない",
     "やや当てはまる",
     "とても当てはまる"
-  ],
-  "industries": [
-    "IT・ソフトウェア",
-    "ゲーム",
-    "3DCG・映像",
-    "広告・メディア",
-    "メーカー"
-  ],
-  "industryPrefs": [
-    "IT・ソフトウェア",
-    "ゲーム",
-    "3DCG・映像",
-    "広告・メディア"
-  ],
-  "regions": [
-    "首都圏",
-    "関西",
-    "東海",
-    "九州",
-    "その他の地域"
-  ],
-  "conditions": [
-    {
-      "key": "salary",
-      "label": "給与"
-    },
-    {
-      "key": "holidays",
-      "label": "休日"
-    },
-    {
-      "key": "location",
-      "label": "勤務地"
-    },
-    {
-      "key": "remote",
-      "label": "リモート可"
-    },
-    {
-      "key": "training",
-      "label": "研修制度"
-    }
-  ],
-  "salaryOptions": [
-    450,
-    500,
-    550,
-    600
-  ],
-  "holidayOptions": [
-    120,
-    125,
-    130
-  ],
-  "benchmarks": {
-    "IT・ソフトウェア": {
-      "opMargin": 9.0,
-      "equityRatio": 50,
-      "avgSalary": 580,
-      "revenueGrowth": 7.0,
-      "holidays": 123
-    },
-    "ゲーム": {
-      "opMargin": 14.0,
-      "equityRatio": 60,
-      "avgSalary": 600,
-      "revenueGrowth": 6.0,
-      "holidays": 122
-    },
-    "3DCG・映像": {
-      "opMargin": 6.0,
-      "equityRatio": 45,
-      "avgSalary": 460,
-      "revenueGrowth": 5.0,
-      "holidays": 119
-    },
-    "広告・メディア": {
-      "opMargin": 6.5,
-      "equityRatio": 40,
-      "avgSalary": 560,
-      "revenueGrowth": 4.0,
-      "holidays": 121
-    },
-    "メーカー": {
-      "opMargin": 8.0,
-      "equityRatio": 55,
-      "avgSalary": 590,
-      "revenueGrowth": 3.0,
-      "holidays": 122
-    }
-  },
-  "benchmarkSource": "業界統計（サンプル値）"
+  ]
 }

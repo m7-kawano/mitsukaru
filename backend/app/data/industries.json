@@ -1,0 +1,222 @@
+{
+  "_note": "業界データ。traits（6軸の特徴 0〜100）は暫定値で、先輩のEDINET集計DBが届いたら差し替える。numbers は未入力（null）のまま画面に「準備中」と出る。",
+  "source": "EDINET（有価証券報告書）をもとに先輩が集計した6業界（計698社）",
+  "referenceNote": "年収・利益率は業界内のばらつきが大きいため、相性スコアには使わず参考情報として表示します。",
+  "industries": [
+    {
+      "id": "it-consulting",
+      "name": "ITコンサル・DX",
+      "companyCount": 51,
+      "traits": {
+        "stability": 45,
+        "challenge": 90,
+        "expertise": 80,
+        "teamwork": 65,
+        "results": 85,
+        "freedom": 55
+      },
+      "reasons": {
+        "challenge": "成長率も採用の伸びも6業界でいちばんで、早くから挑戦できる環境",
+        "results": "成果が評価に直結しやすい働き方",
+        "expertise": "課題解決のスキルを短期間で磨ける環境"
+      },
+      "tags": [
+        "成長が速い",
+        "採用が伸びている"
+      ],
+      "highlights": [
+        "売上CAGR 17.8%（6業界で1位）",
+        "従業員数 +12.5%（6業界で1位）"
+      ],
+      "feature": "企業のIT化やDXを提案・支援する。成長率も採用の伸びも6業界でいちばん（売上CAGR 17.8%、従業員数 +12.5%）。",
+      "fit": "変化が好き、人と話しながら課題を解きたい、早く成長したい人。",
+      "caution": "伸びている分、求められるスピードとスキルも高い。",
+      "numbers": {
+        "avgSalary": null,
+        "opMargin": null,
+        "revenueCagr": 17.8,
+        "employeeGrowth": 12.5,
+        "equityRatio": null
+      }
+    },
+    {
+      "id": "web-saas",
+      "name": "自社Web・SaaS",
+      "companyCount": 338,
+      "traits": {
+        "stability": 40,
+        "challenge": 85,
+        "expertise": 75,
+        "teamwork": 60,
+        "results": 75,
+        "freedom": 80
+      },
+      "reasons": {
+        "challenge": "伸びの速い市場で新しいことに挑戦できる環境",
+        "freedom": "働き方の自由度が比較的高い傾向",
+        "expertise": "自社サービスの開発で技術を深められる環境"
+      },
+      "tags": [
+        "成長が速い",
+        "会社ごとの差が大きい"
+      ],
+      "highlights": [
+        "伸びは速い",
+        "会社ごとの当たり外れが6業界で最大"
+      ],
+      "feature": "自社のWebサービスやクラウドツールを作って運営する。伸びは速いけど、会社ごとの差が6業界でいちばん大きい。",
+      "fit": "自分でサービスを育てたい、新しい技術に触れたい人。",
+      "caution": "会社選びがとても大事。同じ業界でも状況がまったく違う。",
+      "numbers": {
+        "avgSalary": null,
+        "opMargin": null,
+        "revenueCagr": null,
+        "employeeGrowth": null,
+        "equityRatio": null
+      }
+    },
+    {
+      "id": "telecom-infra",
+      "name": "通信・インフラ",
+      "companyCount": 41,
+      "traits": {
+        "stability": 90,
+        "challenge": 35,
+        "expertise": 65,
+        "teamwork": 75,
+        "results": 50,
+        "freedom": 40
+      },
+      "reasons": {
+        "stability": "安定した基盤ビジネスで、腰を据えて長く働ける環境",
+        "teamwork": "大きな仕組みをチームで支える働き方",
+        "expertise": "社会基盤を支える専門知識が身につく環境"
+      },
+      "tags": [
+        "安定",
+        "利益率が高い"
+      ],
+      "highlights": [
+        "利益率は6業界で最高",
+        "安定した基盤ビジネス"
+      ],
+      "feature": "通信網やシステム基盤を支える。安定した事業で、利益率は6業界でいちばん高い。",
+      "fit": "安定志向、社会を支える仕事にやりがいを感じる人。",
+      "caution": "急成長よりは、着実に積み上げるタイプの業界。",
+      "numbers": {
+        "avgSalary": null,
+        "opMargin": null,
+        "revenueCagr": null,
+        "employeeGrowth": null,
+        "equityRatio": null
+      }
+    },
+    {
+      "id": "sier",
+      "name": "SIer・受託開発",
+      "companyCount": 183,
+      "traits": {
+        "stability": 80,
+        "challenge": 45,
+        "expertise": 65,
+        "teamwork": 80,
+        "results": 50,
+        "freedom": 40
+      },
+      "reasons": {
+        "stability": "業績のブレが小さく、堅実に働ける環境",
+        "teamwork": "チームで大きなシステムを作る働き方",
+        "expertise": "さまざまな業種のシステムに関わって技術を磨ける環境"
+      },
+      "tags": [
+        "堅実",
+        "バランス型"
+      ],
+      "highlights": [
+        "業績のブレが6業界で最小",
+        "成長率・利益率などのバランスが良い"
+      ],
+      "feature": "お客さんから依頼されたシステムを作る。業績のブレが6業界でいちばん小さく、成長率・利益率などのバランスが良い。",
+      "fit": "コツコツ技術を身につけたい、いろんな業種のシステムに関わりたい人。",
+      "caution": "仕事の内容は取引先や案件によって変わる。",
+      "numbers": {
+        "avgSalary": null,
+        "opMargin": null,
+        "revenueCagr": null,
+        "employeeGrowth": null,
+        "equityRatio": null
+      }
+    },
+    {
+      "id": "entertainment",
+      "name": "エンタメ（映像・IP）",
+      "companyCount": 48,
+      "traits": {
+        "stability": 65,
+        "challenge": 55,
+        "expertise": 70,
+        "teamwork": 70,
+        "results": 45,
+        "freedom": 60
+      },
+      "reasons": {
+        "expertise": "作品づくりの専門性を深められる環境",
+        "teamwork": "チームで作品をつくる働き方",
+        "stability": "財務が安定していて腰を据えやすい環境"
+      },
+      "tags": [
+        "財務が安定",
+        "少人数で大きな売上"
+      ],
+      "highlights": [
+        "財務が安定している",
+        "少人数で大きな売上を回す構造"
+      ],
+      "feature": "映像やキャラクターなどのIP（作品の権利）を扱う。財務が安定していて、少人数で大きな売上を回す構造。",
+      "fit": "作品やコンテンツが好き、企画やものづくりに関わりたい人。",
+      "caution": "少人数の会社が多いので、募集の枠は限られがち。",
+      "numbers": {
+        "avgSalary": null,
+        "opMargin": null,
+        "revenueCagr": null,
+        "employeeGrowth": null,
+        "equityRatio": null
+      }
+    },
+    {
+      "id": "game",
+      "name": "ゲーム",
+      "companyCount": 37,
+      "traits": {
+        "stability": 45,
+        "challenge": 80,
+        "expertise": 85,
+        "teamwork": 70,
+        "results": 70,
+        "freedom": 65
+      },
+      "reasons": {
+        "expertise": "ゲーム開発の専門スキルを深く磨ける環境",
+        "challenge": "ヒット作づくりに挑戦できる環境",
+        "results": "作品の成果が見えやすい働き方"
+      },
+      "tags": [
+        "体力はあるが波も大きい"
+      ],
+      "highlights": [
+        "自己資本比率72%で、会社としての体力は6業界で最高",
+        "4社に1社以上が減収・人員減"
+      ],
+      "feature": "自己資本比率72%で、会社としての体力は6業界でいちばん。ただし4社に1社以上が減収・人員減で、波が激しい。",
+      "fit": "ゲームが好き、ヒット作を生む仕事に挑戦したい人。",
+      "caution": "会社の調子がタイトルの当たり外れで大きく変わる。",
+      "numbers": {
+        "avgSalary": null,
+        "opMargin": null,
+        "revenueCagr": null,
+        "employeeGrowth": null,
+        "equityRatio": 72
+      }
+    }
+  ]
+}

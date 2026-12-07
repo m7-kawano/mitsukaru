@@ -1,11 +1,10 @@
 """
-企業データの読み込み。
+業界データの読み込み。
 
-★ここを将来EDINET APIに差し替える
-  - companies(): 企業一覧（有価証券報告書の財務データ＋自社DBの社風・口コミデータ）
-  - get(id): 1社分の詳細（財務の5年推移・沿革など）
-  - benchmark(industry): 業界平均（EDINETの同業他社データから集計）
-現在は app/data/companies.json と app/data/meta.json（すべて架空のサンプル）を読み込んでいる。
+★ここを先輩のEDINET集計DBに差し替える（データファイルを入れ替えるだけで済む形にしてある）
+  - app/data/industries.json … 6業界の紹介文・6軸の特徴（traits）・数字（numbers）
+  - app/data/meta.json      … 診断の軸・質問・回答の段階
+numbers の値が null の項目は、画面で「準備中」と表示される。
 """
 
 import json
@@ -15,7 +14,7 @@ from typing import Any
 
 from .config import DATA_DIR
 
-Company = dict[str, Any]
+Industry = dict[str, Any]
 
 
 class Catalog:
@@ -27,24 +26,20 @@ class Catalog:
         return json.loads((self._data_dir / "meta.json").read_text(encoding="utf-8"))
 
     @cached_property
-    def _companies(self) -> list[Company]:
-        data = json.loads((self._data_dir / "companies.json").read_text(encoding="utf-8"))
-        return data["companies"]
+    def _data(self) -> dict[str, Any]:
+        return json.loads((self._data_dir / "industries.json").read_text(encoding="utf-8"))
 
-    def companies(self) -> list[Company]:
-        return self._companies
+    def industries(self) -> list[Industry]:
+        return self._data["industries"]
 
-    def get(self, company_id: str) -> Company | None:
-        return next((c for c in self._companies if c["id"] == company_id), None)
+    def get(self, industry_id: str) -> Industry | None:
+        return next((i for i in self.industries() if i["id"] == industry_id), None)
 
-    def benchmark(self, industry: str) -> dict[str, float]:
-        return self.meta["benchmarks"][industry]
+    def source(self) -> dict[str, str]:
+        return {"source": self._data["source"], "referenceNote": self._data["referenceNote"]}
 
     def axis_label(self, key: str) -> str:
         return next(a["label"] for a in self.meta["axes"] if a["key"] == key)
-
-    def axis(self, key: str) -> dict[str, str]:
-        return next(a for a in self.meta["axes"] if a["key"] == key)
 
     def public_meta(self) -> dict[str, Any]:
         """画面に渡すマスターデータ（質問の重みなど採点の内部情報は渡さない）"""
@@ -53,12 +48,7 @@ class Catalog:
             "axes": [{"key": a["key"], "label": a["label"]} for a in m["axes"]],
             "questions": [q["text"] for q in m["questions"]],
             "scale": m["scale"],
-            "industries": m["industries"],
-            "industryPrefs": m["industryPrefs"],
-            "regions": m["regions"],
-            "conditions": m["conditions"],
-            "salaryOptions": m["salaryOptions"],
-            "holidayOptions": m["holidayOptions"],
+            **self.source(),
         }
 
 
