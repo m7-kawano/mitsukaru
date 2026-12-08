@@ -258,3 +258,8 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
 
 
 app = create_app()
+
+# 公開用：組み立て済みの画面があれば一緒に配信する（開発中は何もしない）
+from .static import mount_frontend  # noqa: E402
+
+mount_frontend(app)
