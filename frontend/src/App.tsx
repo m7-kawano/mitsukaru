@@ -21,7 +21,7 @@ import {
   type Axes, type AxisKey, type DataMode, type FeatureId, type HomeItem, type IndustryDetail as IndustryDetailData, type IndustryList, type Me, type Meta,
 } from './api'
 import {
-  AppHeader, Btn, Card, Sheet, Sidebar, Skeleton, Tag, TermContext, Term, GLOSSARY, type NavItem, type TermKey,
+  AppHeader, Btn, Card, ErrorState, Sheet, Sidebar, Skeleton, Tag, TermContext, Term, GLOSSARY, type NavItem, type TermKey,
 } from './ui'
 import { Check, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react'
 import { fmtMetric, TrendChart, ValueMap } from './charts'
@@ -54,13 +54,13 @@ function SourceNote({ mode, className = '' }: { mode?: DataMode; className?: str
 // ---- はじめの画面 -------------------------------------------------------
 function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
   return (
-    <div className="flex-1 flex flex-col px-6 pt-16 pb-8 lg:pt-20">
-      <div className="flex-1 flex flex-col items-center text-center">
-        <div className="size-16 rounded-2xl bg-navy-800 text-white flex items-center justify-center mb-6"><Compass size={34} strokeWidth={1.75} /></div>
+    <div className="flex-1 flex flex-col px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pt-16 lg:pt-20 bg-gradient-to-b from-blue-50/70 via-white to-white">
+      <div className="flex-1 flex flex-col items-center justify-center text-center">
+        <div className="size-16 rounded-2xl bg-navy-800 text-white flex items-center justify-center mb-6 shadow-lg shadow-navy-800/20"><Compass size={34} strokeWidth={1.75} /></div>
         <p className="text-sm font-bold text-blue-700 tracking-widest">MITSUKARU</p>
         <h1 className="text-4xl font-bold text-navy-900 mt-1">ミツカル</h1>
         <p className="text-xl font-bold text-navy-800 mt-4 leading-relaxed">自分に合う業界を、<br />根拠つきで。</p>
-        <ul className="mt-10 space-y-3 text-left w-full max-w-xs">
+        <ul className="mt-8 sm:mt-10 space-y-3 text-left w-full max-w-xs">
           {([
             [<SlidersHorizontal key="i" size={20} />, '2問の価値観診断（約10秒）'],
             [<Building2 key="i" size={20} />, 'IT・ゲーム・エンタメなど6つの業界から選べる'],
@@ -99,41 +99,31 @@ function QuizScreen(props: {
     setTimeout(() => { setFlash(null); onAnswer(index, v) }, 220)
   }
 
-  // PC：キーボードの1〜5で回答、←で前の質問
+  // キーボードの1〜5で回答（入力欄やダイアログの中では反応しない）
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
+      if ((e.target as HTMLElement).closest('input, textarea, [role=dialog]')) return
       if (!isPrefs && /^[1-5]$/.test(e.key)) choose(Number(e.key))
-      else if (e.key === 'ArrowLeft') onBack()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
 
   return (
-    <div className="flex-1 flex flex-col px-5 pt-3 pb-4 lg:justify-center lg:py-12">
+    <div className="flex-1 flex flex-col px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-4 lg:justify-center lg:py-12">
       <div className="flex items-center gap-2">
         <button type="button" onClick={onBack} className="size-11 -ml-2 inline-flex items-center justify-center rounded-full hover:bg-navy-50" aria-label="戻る"><ChevronLeft size={24} /></button>
-        <div className="flex-1 h-2 bg-navy-100 rounded-full overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={isPrefs ? total : index}>
+        <div className="flex-1 h-2 bg-navy-100 rounded-full overflow-hidden" role="progressbar" aria-label="診断の進み具合" aria-valuetext={isPrefs ? 'すべて回答済み' : `${index}/${total}問`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={isPrefs ? total : index}>
           <div className="h-full bg-blue-600 rounded-full transition-all duration-300" style={{ width: `${((isPrefs ? total : index) / total) * 100}%` }} />
         </div>
         <span className="text-sm font-bold text-navy-700 w-12 text-right tabular-nums">{isPrefs ? '最後' : `${step}/${total}`}</span>
       </div>
-      {index === 0 && (
-        <button type="button" onClick={props.onImport} className="mt-1 self-start min-h-11 text-sm font-bold text-blue-700 inline-flex items-center gap-1.5 hover:underline">
-          <Upload size={16} />適性検査の結果を取り込む
-        </button>
-      )}
-      {index === 0 && (
-        <button type="button" onClick={props.onSkip} className="self-start min-h-11 text-sm font-bold text-navy-600 inline-flex items-center gap-1.5 hover:underline">
-          <FastForward size={16} />診断をスキップして業界を見る
-        </button>
-      )}
 
       {!isPrefs ? (
         <>
-          <div className="pt-6 lg:pt-8">
-            <p className="text-sm font-bold text-blue-700">質問 {step}</p>
+          <div className="pt-8 lg:pt-8">
+            <p className="text-sm font-bold text-blue-700" aria-live="polite">質問 {step} / {total}</p>
             <h2 className="mt-2 text-2xl font-bold leading-snug text-navy-900">{meta.questions[index]}</h2>
           </div>
           {/* スマホ：余白で回答ボタンを画面下部（親指の届く範囲）に押し下げる */}
@@ -143,9 +133,16 @@ function QuizScreen(props: {
               const v = i + 1
               const selected = flash === v || (flash === null && answers[index] === v)
               return (
-                <button key={v} type="button" role="radio" aria-checked={selected} onClick={() => choose(v)}
-                  className={`w-full min-h-13 px-4 rounded-xl border text-left font-bold flex items-center gap-3 transition active:scale-[0.99] ${selected ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-navy-200 text-navy-800 hover:bg-navy-50'}`}>
-                  <span className={`size-6 rounded-full border-2 flex items-center justify-center shrink-0 ${selected ? 'border-white' : 'border-navy-200'}`}>
+                <button key={v} type="button" role="radio" aria-checked={selected} tabIndex={selected || (answers[index] == null && flash === null && v === 1) ? 0 : -1} onClick={() => choose(v)}
+                  onKeyDown={(e) => {
+                    const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0
+                    if (!d) return
+                    e.preventDefault()
+                    const g = e.currentTarget.parentElement!.querySelectorAll<HTMLElement>('[role=radio]')
+                    g[(i + d + g.length) % g.length].focus()
+                  }}
+                  className={`w-full min-h-13 px-4 rounded-xl border text-left font-bold flex items-center gap-3 transition active:scale-[0.99] ${selected ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-navy-300 text-navy-800 hover:bg-navy-50'}`}>
+                  <span className={`size-6 rounded-full border-2 flex items-center justify-center shrink-0 ${selected ? 'border-white' : 'border-navy-400'}`}>
                     {selected && <span className="size-2.5 rounded-full bg-white" />}
                   </span>
                   <span className="flex-1">{label}</span>
@@ -162,6 +159,16 @@ function QuizScreen(props: {
             ) : <span />}
             <span className="hidden lg:inline text-xs text-navy-500">キーボードの 1〜5 でも回答できます</span>
           </div>
+          {index === 0 && (
+            <div className="mt-1 pt-2 border-t border-navy-100 flex flex-wrap gap-x-5">
+              <button type="button" onClick={props.onSkip} className="min-h-11 text-sm font-bold text-navy-600 inline-flex items-center gap-1.5 hover:underline">
+                <FastForward size={16} />診断をスキップして業界を見る
+              </button>
+              <button type="button" onClick={props.onImport} className="min-h-11 text-sm font-bold text-blue-700 inline-flex items-center gap-1.5 hover:underline">
+                <Upload size={16} />適性検査の結果を取り込む
+              </button>
+            </div>
+          )}
         </>
       ) : (
         <>
@@ -183,7 +190,7 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
   const level = (v: number) => (v >= 4 ? '高め' : v <= 2 ? '低め' : '真ん中')
 
   return (
-    <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8">
+    <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8 lg:max-w-5xl">
       <p className="text-sm font-bold text-blue-700">診断結果</p>
       <h2 className="text-xl font-bold text-navy-900 mt-1 lg:text-2xl">あなたの希望</h2>
       <div className="lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
@@ -204,7 +211,7 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
           </Card>
 
           <div className="mt-5">
-            <p className="font-bold text-navy-900">この結果はしっくりきますか？</p>
+            <p className="font-bold text-navy-900">この結果はしっくりきますか？<span className="block text-xs font-normal text-navy-500">答えなくても、下のボタンで次へ進めます</span></p>
             <div className="grid grid-cols-2 gap-2 mt-2">
               <Btn variant={feedback === 'fit' ? 'primary' : 'secondary'} ariaPressed={feedback === 'fit'} onClick={onFit}>しっくりくる</Btn>
               <Btn variant={feedback === 'adjust' ? 'primary' : 'secondary'} ariaPressed={feedback === 'adjust'} onClick={onAdjust}>少し違う</Btn>
@@ -220,11 +227,12 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
                   {meta.axes.map((a) => (
                     <label key={a.key} className="block">
                       <span className="flex justify-between text-sm font-bold text-navy-700"><span>{a.label}<span className="font-normal text-navy-500">（{a.hint}）</span></span><span className="tabular-nums">{axes[a.key]}</span></span>
-                      <input type="range" min={1} max={5} step={1} value={axes[a.key]} className="w-full h-11"
+                      <input type="range" min={1} max={5} step={1} value={axes[a.key]} className="w-full h-11" aria-valuetext={`${axes[a.key]}（1〜5）`}
                         onChange={(e) => onSlide({ ...axes, [a.key]: Number(e.target.value) })} />
                     </label>
                   ))}
                 </div>
+                <p className="text-xs text-navy-600 mb-1">重視したい軸は右へ、そうでない軸は左へ動かします（1＝あまり重視しない／5＝とても重視する）。</p>
                 <p className="text-xs text-navy-500">調整した結果は自動で保存され、相性スコアに反映されます。</p>
               </Card>
             )}
@@ -236,8 +244,8 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
 }
 
 // ---- 業界の一覧 ---------------------------------------------------------
-function ListScreen({ list, skipped, onOpen, onDiagnose }: {
-  list: IndustryList | null; skipped: boolean; onOpen: (id: string) => void; onDiagnose: () => void
+function ListScreen({ list, skipped, failed, onOpen, onDiagnose, onRetry }: {
+  list: IndustryList | null; skipped: boolean; failed: boolean; onOpen: (id: string) => void; onDiagnose: () => void; onRetry: () => void
 }) {
   const rows = list?.items ?? null
   return (
@@ -250,9 +258,9 @@ function ListScreen({ list, skipped, onOpen, onDiagnose }: {
         <SourceNote mode={list?.dataMode} className="mt-1" />
       </div>
       {skipped && (
-        <div className="mx-5 lg:mx-0 mt-3 rounded-2xl bg-blue-50 border border-blue-100 p-4 flex items-center gap-3">
+        <div className="mx-5 lg:mx-0 mt-3 rounded-2xl bg-blue-50 border border-blue-100 p-4 flex flex-col min-[400px]:flex-row min-[400px]:items-center gap-3">
           <p className="flex-1 text-sm text-navy-800">診断をスキップしているため、相性スコアは表示していません。</p>
-          <Btn onClick={onDiagnose} className="shrink-0">診断する</Btn>
+          <Btn onClick={onDiagnose} className="shrink-0">診断する（約10秒）</Btn>
         </div>
       )}
       {list?.noMatch && !skipped && (
@@ -267,68 +275,79 @@ function ListScreen({ list, skipped, onOpen, onDiagnose }: {
           <Info size={16} className="shrink-0 mt-0.5" />6業界の相性が近い値になっています。順位よりも、各業界の「あなたとの差」を見て選んでください。
         </p>
       )}
-      <div className="mt-3 px-4 lg:px-0 grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4" aria-busy={rows === null}>
-        {rows === null && [0, 1, 2].map((i) => <Card key={i} className="p-4"><Skeleton lines={3} /></Card>)}
-        {rows?.map((r) => (
-          <Card key={r.id} className="overflow-hidden">
-            <button type="button" onClick={() => onOpen(r.id)} className="w-full text-left p-4 hover:bg-navy-50/50 active:bg-navy-50">
+      {failed && rows === null ? <ErrorState onRetry={onRetry} /> : (
+      <ul className="mt-3 px-5 lg:px-0 grid grid-cols-1 md:grid-cols-2 gap-3 lg:gap-4" aria-busy={rows === null} aria-label="業界の一覧">
+        {rows === null && [0, 1, 2].map((i) => <li key={i}><Card className="p-4"><Skeleton lines={4} /></Card></li>)}
+        {rows?.map((r, idx) => (
+          <li key={r.id} className="anim-pop" style={{ animationDelay: `${Math.min(idx, 5) * 40}ms`, animationFillMode: 'backwards' }}>
+            {/* カード全体をタップできる。見出しの中のボタンが「リンク」になるので、読み上げでも業界名で探せる */}
+            <Card className="relative h-full p-4 transition hover:border-navy-200 hover:shadow-md active:bg-navy-50/60 focus-within:ring-2 focus-within:ring-blue-600">
               <div className="flex items-start gap-3">
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-bold text-navy-500 flex items-center gap-1 flex-wrap">
                     {r.companyCount !== null && <><Users size={12} />{r.companyCount}社を集計</>}
                     {r.rank !== null && !list?.noMatch && (
-                      <span className="ml-2 text-blue-700">{r.tie ? `同着${r.rank}位` : r.rank === 1 ? 'いちばん近い業界' : `${r.rank}位`}</span>
+                      <span className={`ml-2 rounded-full px-2 py-0.5 ${r.rank === 1 ? 'text-white bg-blue-600' : 'text-navy-700 bg-navy-50'}`}>{r.tie ? `同着${r.rank}位` : r.rank === 1 ? '1位・いちばん近い' : `${r.rank}位`}</span>
                     )}
                   </p>
-                  <h3 className="mt-0.5 text-lg font-bold text-navy-900 leading-snug">{r.name}</h3>
+                  <h3 className="mt-1 text-lg font-bold text-navy-900 leading-snug">
+                    <button type="button" onClick={() => onOpen(r.id)} className="text-left after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none">{r.name}</button>
+                  </h3>
                 </div>
                 {r.score !== null && (
                   <div className="text-right shrink-0">
-                    <p className="text-[11px] font-bold text-navy-500">相性</p>
+                    <p className="text-xs font-bold text-navy-500">相性</p>
                     <p className="text-2xl font-bold text-blue-700 tabular-nums leading-none">{r.score}<span className="text-sm">%</span></p>
                   </div>
                 )}
               </div>
-              {r.reason && <p className="mt-2 text-sm text-navy-700 leading-relaxed">{r.reason}</p>}
+              {r.score !== null && (
+                <div className="mt-2 h-1.5 rounded-full bg-navy-100 overflow-hidden" aria-hidden><div className="h-full rounded-full bg-blue-600" style={{ width: `${r.score}%` }} /></div>
+              )}
+              {r.reason && <p className="mt-3 text-[15px] font-bold text-navy-900 leading-relaxed">{r.reason}</p>}
               <p className="mt-2 text-sm text-navy-600 leading-relaxed">{r.feature}</p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-3 flex flex-wrap gap-1.5">
                 <Tag>安定性 {r.stability.toFixed(1)}</Tag><Tag>成長性 {r.growth.toFixed(1)}</Tag>
                 {r.tags.map((t) => <Tag key={t}>{t}</Tag>)}
               </div>
-              <p className="mt-2 text-sm font-bold text-navy-700 inline-flex items-center">業界紹介を見る<ChevronRight size={18} /></p>
-            </button>
-          </Card>
+              <p className="mt-3 text-sm font-bold text-blue-700 inline-flex items-center" aria-hidden>業界紹介を見る<ChevronRight size={18} /></p>
+            </Card>
+          </li>
         ))}
-      </div>
+      </ul>
+      )}
     </div>
   )
 }
 
 // ---- 業界紹介 -----------------------------------------------------------
-function DetailScreen({ industryId, reloadKey, skipped, you, points, onError }: {
+function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, onDiagnose }: {
   industryId: string; reloadKey: string; skipped: boolean; you: Axes | null
-  points: { id: string; name: string; stability: number; growth: number }[]; onError: (e: unknown) => void
+  points: { id: string; name: string; stability: number; growth: number }[]; onError: (e: unknown) => void; onDiagnose: () => void
 }) {
   const [d, setD] = useState<IndustryDetailData | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let alive = true
-    setD(null)
-    api.getIndustry(industryId).then((x) => { if (alive) setD(x) }).catch((e) => { if (alive) onError(e) })
+    setD(null); setFailed(false)
+    api.getIndustry(industryId).then((x) => { if (alive) setD(x) }).catch((e) => { if (alive) { setFailed(true); onError(e) } })
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [industryId, reloadKey])
+  }, [industryId, reloadKey, attempt])
 
-  if (!d) return <div className="px-5 pt-6" aria-busy><Skeleton lines={8} /></div>
+  if (failed) return <ErrorState onRetry={() => setAttempt((a) => a + 1)} />
+  if (!d) return <div className="px-5 pt-6 space-y-4" aria-busy><Skeleton lines={3} /><Card className="p-4"><Skeleton lines={7} /></Card></div>
   const m = d.match
   const hasMetrics = d.metrics.length > 0
   return (
-    <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8 lg:max-w-3xl">
+    <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8 lg:max-w-5xl">
       {d.companyCount !== null && <p className="text-xs font-bold text-navy-500 flex items-center gap-1"><Users size={12} />{d.companyCount}社を集計</p>}
       <div className="flex items-start gap-3">
         <h2 className="flex-1 text-2xl font-bold text-navy-900 leading-snug">{d.name}</h2>
         {m && (
           <div className="text-right shrink-0">
-            <p className="text-[11px] font-bold text-navy-500"><Term k="相性スコア">相性</Term></p>
+            <p className="text-xs font-bold text-navy-500"><Term k="相性スコア">相性</Term></p>
             <p className="text-3xl font-bold text-blue-700 tabular-nums leading-none">{m.score}<span className="text-base">%</span></p>
           </div>
         )}
@@ -336,6 +355,8 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError }: 
       <div className="mt-2 flex flex-wrap gap-1.5">{d.tags.map((t) => <Tag key={t}>{t}</Tag>)}</div>
       {m && <p className="mt-3 text-sm text-navy-800 leading-relaxed">{m.reason}</p>}
 
+      <div className="lg:grid lg:grid-cols-2 lg:gap-x-5 lg:items-start">
+      <div>
       <Card className="mt-4 p-4">
         <h3 className="font-bold text-navy-900 flex items-center gap-1.5"><Compass size={18} className="text-blue-600" />どんな業界？</h3>
         <p className="mt-1.5 text-navy-800 leading-relaxed whitespace-pre-line">{d.summary}</p>
@@ -350,6 +371,8 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError }: 
         </>}
       </Card>
 
+      </div>
+      <div>
       {/* 解説文が「安定性スコア」「成長性スコア」という言葉を使うので、この2つを必ず併記する */}
       <Card className="mt-4 p-4">
         <h3 className="font-bold text-navy-900 flex items-center gap-1.5"><ChartNoAxesColumn size={18} className="text-blue-600" />この業界のスコア（1〜5）</h3>
@@ -358,7 +381,7 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError }: 
             <div key={label} className="rounded-xl bg-navy-50 p-3">
               <p className="text-xs font-bold text-navy-600"><Term k={label}>{label}</Term></p>
               <p className="text-3xl font-bold text-navy-900 tabular-nums leading-tight">{v.toFixed(2)}</p>
-              {n !== null && <p className="text-[11px] text-navy-500">{n}社から算出</p>}
+              {n !== null && <p className="text-xs text-navy-500">{n}社から算出</p>}
             </div>
           ))}
         </div>
@@ -367,6 +390,13 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError }: 
         <p className="text-xs text-navy-500 text-center">全上場企業の分布をもとにした相対値です。6業界のスコアは狭い範囲に集まります。</p>
       </Card>
 
+      {skipped && (
+        <Card className="mt-4 p-4 bg-blue-50 border-blue-100">
+          <h3 className="font-bold text-navy-900">あなたの希望との差</h3>
+          <p className="mt-1 text-sm text-navy-800">診断（約10秒）すると、あなたの希望とこの業界の違いが見られます。</p>
+          <Btn className="mt-3 w-full" onClick={onDiagnose}>診断する</Btn>
+        </Card>
+      )}
       {m && !skipped && (
         <Card className="mt-4 p-4">
           <h3 className="font-bold text-navy-900">あなたの希望との差</h3>
@@ -403,8 +433,8 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError }: 
                       {x.key === 'profit_margin' ? <Term k="経常利益率">{x.label}</Term> : x.key === 'equity_ratio' ? <Term k="自己資本比率">{x.label}</Term> : x.label}
                     </dt>
                     <dd className="text-right">
-                      <span className={`block text-sm tabular-nums ${med ? 'font-bold text-navy-900' : 'text-navy-400'}`}>{med ?? '準備中'}</span>
-                      {lo && hi && <span className="block text-[11px] text-navy-500 tabular-nums">{lo}〜{hi}{x.n !== null && `（${x.n}社）`}</span>}
+                      <span className={`block text-sm tabular-nums ${med ? 'font-bold text-navy-900' : 'text-navy-500'}`}>{med ?? '準備中'}</span>
+                      {lo && hi && <span className="block text-xs text-navy-500 tabular-nums">{lo}〜{hi}{x.n !== null && `（${x.n}社）`}</span>}
                     </dd>
                   </div>
                 )
@@ -418,6 +448,8 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError }: 
         <h3 className="font-bold text-navy-900">推移</h3>
         <TrendChart trend={d.trend} />
       </Card>
+      </div>
+      </div>
 
       <p className="mt-3 text-xs text-navy-500 leading-relaxed">{d.referenceNote}</p>
       <SourceNote mode={d.dataMode} className="mt-1" />
@@ -460,7 +492,7 @@ function HomeScreen({ me, setItems, nextAction, onFeature, onSeeResult }: {
         </button>
       )}
 
-      <h2 className="mt-4 text-xl font-bold text-navy-900">今日はどれを使う？</h2>
+      <h2 className="mt-4 text-xl font-bold text-navy-900">ほかにできること</h2>
       {!editing ? (
         <>
           <div className="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-2.5">
@@ -489,15 +521,15 @@ function HomeScreen({ me, setItems, nextAction, onFeature, onSeeResult }: {
           <p className="text-xs text-navy-500 mb-2">目のマークで表示・非表示、矢印で順番を変えられます。自動で保存されます。</p>
           <ul className="space-y-2">
             {items.map((it, i) => (
-              <li key={it.id} className={`rounded-2xl border px-2 py-1.5 flex items-center gap-1 ${it.visible ? 'border-navy-200 bg-white' : 'border-navy-100 bg-navy-50 text-navy-400'}`}>
-                <button type="button" aria-label={it.visible ? '非表示にする' : '表示する'} aria-pressed={it.visible}
+              <li key={it.id} className={`rounded-2xl border px-2 py-1.5 flex items-center gap-1 ${it.visible ? 'border-navy-200 bg-white' : 'border-navy-100 bg-navy-50 text-navy-600'}`}>
+                <button type="button" aria-label={`${HOME_FEATURES[it.id].label}を表示`} aria-pressed={it.visible}
                   onClick={() => setItems(items.map((x) => (x.id === it.id ? { ...x, visible: !x.visible } : x)))}
                   className="size-11 inline-flex items-center justify-center rounded-lg hover:bg-navy-50">
                   {it.visible ? <Eye size={20} className="text-blue-700" /> : <EyeOff size={20} />}
                 </button>
                 <span className="flex-1 font-bold">{HOME_FEATURES[it.id].label}</span>
-                <button type="button" aria-label="上へ" disabled={i === 0} onClick={() => move(i, -1)} className="size-11 inline-flex items-center justify-center rounded-lg hover:bg-navy-50 disabled:opacity-30"><ChevronUp size={20} /></button>
-                <button type="button" aria-label="下へ" disabled={i === items.length - 1} onClick={() => move(i, 1)} className="size-11 inline-flex items-center justify-center rounded-lg hover:bg-navy-50 disabled:opacity-30"><ChevronDown size={20} /></button>
+                <button type="button" aria-label={`${HOME_FEATURES[it.id].label}を上へ`} disabled={i === 0} onClick={() => move(i, -1)} className="size-11 inline-flex items-center justify-center rounded-lg hover:bg-navy-50 disabled:opacity-30"><ChevronUp size={20} /></button>
+                <button type="button" aria-label={`${HOME_FEATURES[it.id].label}を下へ`} disabled={i === items.length - 1} onClick={() => move(i, 1)} className="size-11 inline-flex items-center justify-center rounded-lg hover:bg-navy-50 disabled:opacity-30"><ChevronDown size={20} /></button>
               </li>
             ))}
           </ul>
@@ -556,6 +588,10 @@ export default function App() {
   const [modal, setModal] = useState<'delete' | null>(null)
   const [term, setTerm] = useState<TermKey | null>(null)
   const [netError, setNetError] = useState<string | null>(null)
+  const [listFailed, setListFailed] = useState(false)
+  const [listTry, setListTry] = useState(0)
+  const mainRef = useRef<HTMLElement>(null)
+  const firstScreen = useRef(true)
 
   // ---- サーバーへの保存（順番を守るためキューに積む。スライダーなどは少し待ってまとめて送る） ----
   const queue = useRef<Promise<unknown>>(Promise.resolve())
@@ -629,10 +665,29 @@ export default function App() {
   }, [])
   useEffect(() => { void loadAll() }, [loadAll])
 
-  useEffect(() => { window.scrollTo(0, 0) }, [screen, selectedId])
+  useEffect(() => { document.title = SCREEN_TITLE[screen] ? `${SCREEN_TITLE[screen]} | ミツカル` : 'ミツカル（プロトタイプ）' }, [screen])
+  // スマホの「戻る」操作（端のスワイプ／戻るボタン）で、アプリの前の画面に戻れるようにする
+  const meRef = useRef(me); meRef.current = me
+  useEffect(() => {
+    history.replaceState({ s: 'welcome' }, '')
+    const onPop = (e: PopStateEvent) => {
+      const t = (e.state as { s?: Screen } | null)?.s
+      if (!t) return
+      setTerm(null); setModal(null)
+      setScreen(t !== 'welcome' && t !== 'quiz' && !meRef.current?.state.diagnosed ? 'welcome' : t)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    // 画面を切り替えたら、キーボード・読み上げの操作位置を本文の先頭に移す
+    if (firstScreen.current) { firstScreen.current = false; return }
+    mainRef.current?.focus({ preventScroll: true })
+  }, [screen, selectedId])
   useEffect(() => {
     if (!toast) return
-    const t = setTimeout(() => setToast(null), 2800)
+    const t = setTimeout(() => setToast(null), 6000)
     return () => clearTimeout(t)
   }, [toast])
   useEffect(() => {
@@ -650,22 +705,25 @@ export default function App() {
   useEffect(() => {
     if (!me?.state.diagnosed || !needRows) return
     let alive = true
+    setListFailed(false)
     ;(async () => {
       await flush()
       try {
         const r = await api.getIndustries()
         if (alive) setList(r)
       } catch (e) {
-        if (alive) onError(e)
+        if (alive) { setListFailed(true); onError(e) }
       }
     })()
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [needRows, screen, profileKey])
+  }, [needRows, screen, profileKey, listTry])
 
   const go = (s: Screen) => {
     if (screen === 'result' && s !== 'result') void flush().then(() => setLocalAxes(null))
-    setTerm(null); setScreen(s)
+    setTerm(null)
+    if (s !== screen) history.pushState({ s }, '')
+    setScreen(s)
   }
 
   // ---- 操作 ----
@@ -742,21 +800,13 @@ export default function App() {
     bottomAction = <Btn className="flex-1 lg:flex-none lg:px-10" onClick={() => go('list')}>合いそうな業界を見る<ArrowRight size={18} /></Btn>
   }
   if (screen === 'detail' && selectedId) {
-    bottomAction = (
-      <>
-        <Btn variant="secondary" className="flex-1 lg:flex-none lg:px-6" onClick={() => go('list')}><ChevronLeft size={18} />一覧にもどる</Btn>
-        <Btn variant="secondary" className="flex-1 lg:flex-none lg:px-6 min-w-0" disabled={!nextIndustry} onClick={() => nextIndustry && openIndustry(nextIndustry.id)}>
-          {nextIndustry ? (
-            <>
-              <span className="flex flex-col items-start leading-tight min-w-0">
-                <span>次の業界へ</span>
-                <span className="text-[11px] font-normal text-navy-500 truncate max-w-[8.5rem]">{nextIndustry.name}</span>
-              </span>
-              <ChevronRight size={18} className="shrink-0" />
-            </>
-          ) : rows ? '最後の業界です' : '読み込み中…'}
-        </Btn>
-      </>
+    // 戻る操作はヘッダーの矢印と重複するので、下は「次へ」だけ（最後の業界は「一覧にもどる」）
+    bottomAction = nextIndustry ? (
+      <Btn className="flex-1 lg:flex-none lg:px-8 min-w-0" onClick={() => openIndustry(nextIndustry.id)}>
+        <span className="truncate">次の業界へ：{nextIndustry.name}</span><ChevronRight size={18} className="shrink-0" />
+      </Btn>
+    ) : (
+      <Btn variant={rows ? 'primary' : 'secondary'} className="flex-1 lg:flex-none lg:px-8" onClick={() => go('list')}><ChevronLeft size={18} />{rows ? '最後の業界です。一覧にもどる' : '一覧にもどる'}</Btn>
     )
   }
 
@@ -770,7 +820,7 @@ export default function App() {
   if (boot !== 'ready' || !meta) {
     return (
       <div className="min-h-dvh bg-slate-100">
-        <div className="mx-auto w-full max-w-[430px] lg:max-w-[560px] min-h-dvh bg-white flex flex-col items-center justify-center px-6 text-center">
+        <div className="mx-auto w-full max-w-[430px] sm:max-w-[600px] md:max-w-[720px] lg:max-w-[560px] min-h-dvh bg-white flex flex-col items-center justify-center px-6 text-center">
           <div className="size-14 rounded-2xl bg-navy-800 text-white flex items-center justify-center"><Compass size={30} strokeWidth={1.75} /></div>
           {boot === 'error' ? (
             <>
@@ -788,8 +838,9 @@ export default function App() {
 
   return (
     <TermContext.Provider value={setTerm}>
-      <div className="min-h-dvh bg-slate-100">
-        <div className={`mx-auto w-full min-h-dvh bg-white flex sm:shadow-xl sm:shadow-navy-900/5 ${showNav ? 'max-w-[430px] lg:max-w-[1200px]' : 'max-w-[430px] lg:max-w-[560px]'}`}>
+      <div className="min-h-dvh bg-slate-100 safe-x">
+        <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); mainRef.current?.focus() }}>本文へ移動</a>
+        <div className={`mx-auto w-full min-h-dvh bg-white flex sm:shadow-xl sm:shadow-navy-900/5 ${showNav ? 'max-w-[430px] sm:max-w-[600px] md:max-w-[720px] lg:max-w-[1200px]' : 'max-w-[430px] sm:max-w-[600px] md:max-w-[720px] lg:max-w-[560px]'}`}>
           {showNav && <Sidebar items={navItems} onNav={go} />}
 
           <div className="flex-1 min-w-0 min-h-dvh flex flex-col">
@@ -801,7 +852,7 @@ export default function App() {
               </div>
             )}
 
-            <main className="flex-1 flex flex-col">
+            <main id="main" ref={mainRef} tabIndex={-1} key={screen} className="anim-screen flex-1 flex flex-col">
               {screen === 'welcome' && <WelcomeScreen onStart={startQuiz} onSkip={() => void skipDiagnosis()} />}
               {screen === 'quiz' && (
                 <QuizScreen meta={meta} index={quizIndex} answers={draftAnswers}
@@ -820,9 +871,9 @@ export default function App() {
                 <HomeScreen me={me} nextAction={{ text: nextAction.text, onClick: () => (nextAction.target === 'quiz' ? startQuiz() : go('list')) }}
                   onFeature={onFeature} onSeeResult={() => go('result')} setItems={(home) => { patchLocal({ home }); schedule('home', { home }) }} />
               )}
-              {screen === 'list' && me && <ListScreen list={list} skipped={skipped} onOpen={openIndustry} onDiagnose={startQuiz} />}
+              {screen === 'list' && me && <ListScreen list={list} skipped={skipped} failed={listFailed} onOpen={openIndustry} onDiagnose={startQuiz} onRetry={() => setListTry((n) => n + 1)} />}
               {screen === 'detail' && selectedId && (
-                <DetailScreen industryId={selectedId} reloadKey={profileKey} skipped={skipped} you={axes} points={rows ?? []} onError={onError} />
+                <DetailScreen industryId={selectedId} reloadKey={profileKey} skipped={skipped} you={axes} points={rows ?? []} onError={onError} onDiagnose={startQuiz} />
               )}
               {screen === 'settings' && me && <SettingsScreen me={me} meta={meta} onDelete={() => setModal('delete')} onRetake={startQuiz} />}
             </main>
@@ -831,7 +882,7 @@ export default function App() {
               {(toast || term) && (
                 <div className="absolute bottom-full inset-x-0 px-3 pb-2 space-y-2 pointer-events-none">
                   {term && (
-                    <div className="pointer-events-auto rounded-2xl bg-navy-900 text-white p-4 shadow-lg" role="dialog" aria-label={`${term}の説明`}>
+                    <div className="anim-pop pointer-events-auto rounded-2xl bg-navy-900 text-white p-4 shadow-lg" role="dialog" aria-label={`${term}の説明`}>
                       <div className="flex items-start gap-2">
                         <div className="flex-1">
                           <p className="font-bold">{term}</p>
@@ -842,23 +893,23 @@ export default function App() {
                     </div>
                   )}
                   {toast && (
-                    <div className="rounded-xl bg-navy-900 text-white text-sm font-bold px-4 py-3 shadow-lg flex items-center gap-2" role="status">
+                    <div className="anim-pop rounded-xl bg-navy-900 text-white text-sm font-bold px-4 py-3 shadow-lg flex items-center gap-2" role="status">
                       <Info size={16} className="shrink-0" />{toast}
                     </div>
                   )}
                 </div>
               )}
               {bottomAction && (
-                <div className="px-4 py-2.5 lg:px-6 bg-white/95 backdrop-blur border-t border-navy-100">
+                <div className={`px-4 pt-2.5 lg:px-6 bg-white/95 backdrop-blur border-t border-navy-100 ${showNav ? 'pb-2.5' : 'pb-[calc(10px+env(safe-area-inset-bottom))]'}`}>
                   <div className="flex gap-2 lg:justify-end">{bottomAction}</div>
                 </div>
               )}
-              <p className="bg-navy-50 text-[11px] text-navy-500 text-center py-1 border-t border-navy-100">出典: 金融庁 EDINET</p>
+              <p className="bg-navy-50 text-xs text-navy-500 text-center py-1 border-t border-navy-100">出典: 金融庁 EDINET</p>
               {showNav && (
                 <nav className="lg:hidden bg-white border-t border-navy-100 grid grid-cols-3 pb-[env(safe-area-inset-bottom)]" aria-label="メインメニュー">
                   {navItems.map((n) => (
                     <button key={n.key} type="button" onClick={() => go(n.key)} aria-current={n.active ? 'page' : undefined}
-                      className={`min-h-14 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold relative ${n.active ? 'text-blue-700' : 'text-navy-500'}`}>
+                      className={`min-h-14 flex flex-col items-center justify-center gap-0.5 text-xs font-bold relative ${n.active ? 'text-blue-700' : 'text-navy-500'}`}>
                       {n.active && <span className="absolute top-0 h-0.5 w-8 bg-blue-600 rounded-full" />}
                       {n.icon}{n.label}
                     </button>

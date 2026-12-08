@@ -6,8 +6,8 @@
  *  - タップ領域は高さ44px以上。専門用語の「?」も見た目より広い範囲で反応させる。
  *  - PC（幅1024px以上）：左にメニュー、本文は2列。キーボードでも操作できる。
  */
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
-import { Check, ChevronLeft, CircleHelp, Compass, X } from 'lucide-react'
+import { createContext, useContext, useEffect, useRef, type KeyboardEvent as _KE, type ReactNode } from 'react'
+import { Check, ChevronLeft, CircleHelp, Compass, RefreshCw, WifiOff, X } from 'lucide-react'
 
 export const GLOSSARY = {
   相性スコア: 'あなたの「安定志向」「成長志向」（1〜5）と、業界の安定性・成長性スコアの近さを表す目安です。年収は使っていません。',
@@ -27,7 +27,7 @@ export const TermContext = createContext<(k: TermKey) => void>(() => {})
 export function Term({ k, children }: { k: TermKey; children?: ReactNode }) {
   const open = useContext(TermContext)
   return (
-    <button type="button" onClick={(e) => { e.stopPropagation(); open(k) }} aria-label={`${k}の説明を見る`}
+    <button type="button" onClick={(e) => { e.stopPropagation(); open(k) }} aria-haspopup="dialog" aria-label={`${typeof children === 'string' ? children : k}、用語の説明を見る`}
       className="inline-flex items-center gap-0.5 py-3 -my-3 underline decoration-dotted decoration-navy-500/60 underline-offset-4 text-left">
       {children ?? k}
       <CircleHelp size={14} strokeWidth={2} className="text-blue-600 shrink-0" />
@@ -40,8 +40,8 @@ export function Btn({ children, onClick, variant = 'primary', className = '', di
   className?: string; disabled?: boolean; ariaPressed?: boolean
 }) {
   const styles = {
-    primary: 'bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800 disabled:bg-navy-200',
-    secondary: 'bg-white text-navy-800 border border-navy-200 hover:bg-navy-50 active:bg-navy-100 disabled:opacity-50',
+    primary: 'bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800 disabled:bg-navy-300',
+    secondary: 'bg-white text-navy-800 border border-navy-300 hover:bg-navy-50 active:bg-navy-100 disabled:opacity-50',
     ghost: 'text-blue-700 hover:bg-blue-50',
     danger: 'bg-white text-red-700 border border-red-200 hover:bg-red-50 active:bg-red-100',
   }[variant]
@@ -56,7 +56,7 @@ export function Btn({ children, onClick, variant = 'primary', className = '', di
 export function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={`min-h-11 px-4 rounded-full text-sm font-bold border whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${active ? 'bg-navy-800 text-white border-navy-800' : 'bg-white text-navy-700 border-navy-200 hover:bg-navy-50'}`}>
+      className={`min-h-11 px-4 rounded-full text-sm font-bold border whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${active ? 'bg-navy-800 text-white border-navy-800' : 'bg-white text-navy-700 border-navy-300 hover:bg-navy-50'}`}>
       {active && <Check size={16} strokeWidth={2.5} />}
       {children}
     </button>
@@ -87,20 +87,40 @@ export function RemovableChip({ label, onRemove }: { label: string; onRemove: ()
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`bg-white border border-navy-100 rounded-2xl ${className}`}>{children}</div>
+  return <div className={`bg-white border border-navy-100 rounded-2xl shadow-[0_1px_2px_rgb(18_26_51/0.04)] ${className}`}>{children}</div>
 }
 
 export function Tag({ children }: { children: ReactNode }) {
-  return <span className="text-xs font-bold text-navy-700 bg-navy-50 border border-navy-100 rounded-md px-2 py-0.5">{children}</span>
+  return <span className="text-xs font-bold text-navy-700 bg-navy-50 border border-navy-100 rounded-md px-2 py-0.5 inline-block">{children}</span>
 }
 
 export function Skeleton({ lines = 4 }: { lines?: number }) {
   return (
-    <div className="space-y-2 animate-pulse" aria-hidden>
+    <div className="space-y-2.5" role="status" aria-label="読み込んでいます">
       {Array.from({ length: lines }).map((_, i) => (
-        <div key={i} className="h-4 bg-navy-100 rounded" style={{ width: `${95 - (i % 3) * 12}%` }} />
+        <div key={i} className="shimmer h-4 bg-navy-100 rounded" aria-hidden style={{ width: `${95 - (i % 3) * 12}%` }} />
       ))}
     </div>
+  )
+}
+
+/** 読み込みに失敗したときの表示（その場でやり直せる） */
+export function ErrorState({ message = '読み込めませんでした。通信環境を確認して、もう一度お試しください。', onRetry }: { message?: string; onRetry: () => void }) {
+  return (
+    <div className="px-5 py-10 flex flex-col items-center text-center" role="alert">
+      <span className="size-12 rounded-full bg-amber-50 text-amber-700 flex items-center justify-center"><WifiOff size={22} /></span>
+      <p className="mt-3 text-sm text-navy-700 max-w-xs">{message}</p>
+      <Btn variant="secondary" className="mt-4 px-6" onClick={onRetry}><RefreshCw size={18} />もう一度読み込む</Btn>
+    </div>
+  )
+}
+
+/** データの出どころの注記（以前は画面下に常時固定。スマホの本文を広くするため、各ページの末尾に移動） */
+export function DataNote({ className = '' }: { className?: string }) {
+  return (
+    <p className={`text-xs leading-relaxed text-navy-500 ${className}`}>
+      ※業界の数字はEDINETからの集計です（一部は準備中）。6軸の特徴は暫定値です。
+    </p>
   )
 }
 
@@ -108,12 +128,29 @@ export function Sheet({ open, onClose, title, children, footer }: {
   open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode
 }) {
   const panel = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (open) panel.current?.focus() }, [open])
+  useEffect(() => {
+    if (!open) return
+    const opener = document.activeElement as HTMLElement | null
+    panel.current?.focus()
+    // 背面がスクロールしないように固定。閉じたら元のボタンにフォーカスを戻す
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev; opener?.focus?.() }
+  }, [open])
+  // シートの中でTabキーを回し、背面にフォーカスが抜けないようにする
+  const trapTab = (e: _KE<HTMLDivElement>) => {
+    if (e.key !== 'Tab' || !panel.current) return
+    const f = panel.current.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input, [tabindex]:not([tabindex="-1"])')
+    if (f.length === 0) return
+    const first = f[0], last = f[f.length - 1]
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) { e.preventDefault(); last.focus() }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+  }
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 bg-navy-900/40 flex items-end lg:items-center justify-center" onClick={onClose}>
-      <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[430px] lg:max-w-[480px] bg-white rounded-t-3xl lg:rounded-2xl max-h-[85dvh] flex flex-col outline-none shadow-xl">
+    <div className="anim-fade fixed inset-0 z-50 bg-navy-900/50 backdrop-blur-[2px] flex items-end lg:items-center justify-center" onClick={onClose}>
+      <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} onKeyDown={trapTab}
+        className="anim-sheet w-full max-w-[430px] sm:max-w-[480px] bg-white rounded-t-3xl lg:rounded-2xl max-h-[85dvh] flex flex-col outline-none shadow-xl">
         <div className="pt-2 flex justify-center lg:hidden" aria-hidden><span className="w-10 h-1 rounded-full bg-navy-200" /></div>
         <div className="flex items-center gap-2 pl-5 pr-2 pt-1 lg:pt-3">
           <h2 className="flex-1 text-lg font-bold text-navy-900">{title}</h2>
@@ -137,7 +174,7 @@ export function AppHeader({ title, onBack }: { title: string; onBack?: () => voi
       {!onBack && (
         <span className="lg:hidden pl-2 inline-flex items-center gap-1.5 font-bold text-navy-800"><Compass size={20} strokeWidth={2} className="text-blue-600" />ミツカル</span>
       )}
-      <h1 className={`flex-1 min-w-0 truncate font-bold text-navy-900 text-base lg:text-lg ${onBack ? '' : 'invisible lg:visible'}`}>{title}</h1>
+      <h1 className={`flex-1 min-w-0 font-bold text-navy-900 text-base lg:text-lg ${onBack ? '' : 'sr-only lg:not-sr-only'}`}>{title}</h1>
     </header>
   )
 }

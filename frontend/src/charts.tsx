@@ -108,7 +108,7 @@ export function TrendChart({ trend }: { trend: Record<string, TrendPoint[]> }) {
       <div className="mt-2 flex flex-wrap gap-1.5" role="tablist" aria-label="推移の指標">
         {keys.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={k === key} onClick={() => setSel(k)}
-            className={`min-h-9 px-3 rounded-full text-xs font-bold border ${k === key ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-navy-200 text-navy-700 hover:bg-navy-50'}`}>
+            className={`min-h-11 px-3.5 rounded-full text-xs font-bold border ${k === key ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-navy-300 text-navy-700 hover:bg-navy-50'}`}>
             {METRIC_LABEL[k].label}
           </button>
         ))}
