@@ -28,3 +28,6 @@ COOKIE_SECURE = os.environ.get("MITSUKARU_COOKIE_SECURE", "0") == "1"
 CLIENT_HEADER = "X-Mitsukaru-Client"
 
 TZ = ZoneInfo("Asia/Tokyo")
+
+# 「業界にAIで質問」：1人が1時間に送れる質問の数（APIの使いすぎ防止）。キーは環境変数 ANTHROPIC_API_KEY（ここには書かない）
+ASK_PER_HOUR = int(os.environ.get("MITSUKARU_ASK_PER_HOUR", "30"))

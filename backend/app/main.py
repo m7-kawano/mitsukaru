@@ -23,9 +23,9 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from . import config
+from . import ask as ai, config
 from .catalog import Catalog, Industry, catalog as default_catalog
-from .schemas import DiagnosisIn, MePatch, UserState
+from .schemas import AskIn, DiagnosisIn, MePatch, UserState
 from .scoring import calc_axes, clarity, match, rank
 from .store import Store, hash_token
 
@@ -48,6 +48,7 @@ def error(status: int, code: str, message: str, **extra: Any) -> HTTPException:
 def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) -> FastAPI:
     store = store or Store(config.DB_PATH)
     last_purge = {"t": 0.0}
+    asks: dict[str, list[float]] = {}  # 利用者ごとの質問時刻（APIの使いすぎ防止。再起動で消える）
 
     def purge_if_due() -> None:
         if time.monotonic() - last_purge["t"] > 3600:
@@ -138,7 +139,7 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
     # ---------------------------------------------------------------- 基本
     @app.get("/api/health")
     def health() -> dict[str, Any]:
-        return {"status": "ok", "dataMode": cat.mode()}
+        return {"status": "ok", "dataMode": cat.mode(), "aiMode": ai.mode()}
 
     @app.get("/api/meta")
     def meta() -> dict[str, Any]:
@@ -233,8 +234,25 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
             "stability": i["stability"], "growth": i["growth"], "stabilityN": i["stabilityN"], "growthN": i["growthN"],
             "metrics": i["metrics"], "trend": i["trend"],
             "match": None if ctx.state.skipped else match(i, axes_of(ctx.state), cat),
+            "ask": {"mode": ai.mode(), "starters": ai.starters(i)},
             **cat.source(),
         }
+
+    @app.post("/api/industries/{industry_id}/ask")
+    def ask_industry(industry_id: str, body: AskIn, request: Request) -> dict[str, Any]:
+        """この業界のデータだけを根拠に質問へ答える（AI。使えないときはルールベース。どちらかを返す）"""
+        ctx = require_diagnosed(request)
+        i = get_industry(industry_id)
+        q = ai.clean_question(body.question)
+        if not q:
+            raise error(400, "empty_question", "質問を入力してください。")
+        now = time.monotonic()
+        recent = [t for t in asks.get(ctx.uid, []) if now - t < 3600]
+        if len(recent) >= config.ASK_PER_HOUR:
+            raise error(429, "too_many_asks", "質問が多すぎます。少し時間をおいてから、もう一度お試しください。")
+        asks[ctx.uid] = recent + [now]
+        r = ai.answer(i, q, [t.model_dump() for t in body.history])
+        return {**r, "source": ai.SOURCE, "dataMode": cat.mode()}
 
     return app
 

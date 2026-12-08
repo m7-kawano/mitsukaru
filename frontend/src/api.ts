@@ -70,8 +70,14 @@ export interface IndustryDetail {
   metrics: IndustryMetric[]
   trend: Record<string, TrendPoint[]>
   match: IndustryMatch | null
+  /** 「AIに聞く」：いま使えるモード（ai＝AIで回答／rule＝データから組み立てる）と、最初に出す質問例 */
+  ask: { mode: AskMode; starters: string[] }
   source: string; referenceNote: string; dataMode: DataMode
 }
+
+export type AskMode = 'ai' | 'rule'
+export interface ChatTurn { role: 'user' | 'assistant'; content: string }
+export interface AskReply { answer: string; mode: AskMode; model: string | null; fellBack: boolean; source: string; dataMode: DataMode }
 
 export class ApiError extends Error {
   readonly status: number
@@ -123,5 +129,8 @@ export const api = {
 
   // ---- 業界データ（サーバー側：DB → 控え → 概算値の順） ----
   getIndustries: () => request<IndustryList>('GET', '/industries'),
+  /** 業界のデータだけを根拠にAIが答える（AIが使えないときはルールベース。どちらかが reply.mode に入る） */
+  askIndustry: (id: string, question: string, history: ChatTurn[]) =>
+    request<AskReply>('POST', `/industries/${encodeURIComponent(id)}/ask`, { question, history }),
   getIndustry: (id: string) => request<IndustryDetail>('GET', `/industries/${encodeURIComponent(id)}`),
 }

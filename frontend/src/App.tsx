@@ -25,6 +25,7 @@ import {
 } from './ui'
 import { Check, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react'
 import { fmtMetric, TrendChart, ValueMap } from './charts'
+import { AskAI } from './ask'
 
 // =====================================================================
 // 定数
@@ -356,6 +357,8 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, on
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">{d.tags.map((t) => <Tag key={t}>{t}</Tag>)}</div>
       {m && <p className="mt-3 text-sm text-navy-800 leading-relaxed">{m.reason}</p>}
+
+      <div className="lg:max-w-2xl"><AskAI key={d.id} industryId={d.id} industryName={d.name} mode={d.ask.mode} starters={d.ask.starters} /></div>
 
       <div className="lg:grid lg:grid-cols-2 lg:gap-x-5 lg:items-start">
       <div>

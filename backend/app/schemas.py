@@ -71,3 +71,13 @@ class MePatch(BaseModel):
     adjusted: Optional[Axes] = None
     feedback: Optional[Literal["fit", "adjust"]] = None
     home: Optional[list[HomeItem]] = None
+
+
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=1500)
+
+
+class AskIn(BaseModel):
+    question: str = Field(min_length=1, max_length=200)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=12)
