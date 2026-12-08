@@ -24,9 +24,14 @@ def store(tmp_path: Path) -> Store:
 
 
 @pytest.fixture
-def cat() -> Catalog:
-    """DBにつながない（概算値）。本物のDBの値は test_db_source.py で形だけ確かめる"""
-    return Catalog(use_db=False)
+def cat(tmp_path: Path) -> Catalog:
+    """DBにも控え（db_snapshot.json）にもつながない（概算値）。DBの値の形は test_db_source.py で確かめる"""
+    import shutil
+
+    from app import config
+    for f in ("meta.json", "industries.json"):
+        shutil.copy(config.DATA_DIR / f, tmp_path / f)
+    return Catalog(data_dir=tmp_path, use_db=False)
 
 
 @pytest.fixture

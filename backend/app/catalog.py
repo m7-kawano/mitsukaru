@@ -99,8 +99,13 @@ class Catalog:
         out = []
         for i in self.dataset()["industries"]:
             e = ed.get(i["id"], {})
+            metrics = [
+                {**m, **{k: db_source.METRIC_INFO[m["key"]][k] for k in ("label", "unit")}} if m["key"] in db_source.METRIC_INFO else m
+                for m in i.get("metrics", []) if m["key"] not in db_source.HIDDEN_METRICS
+            ]
+            metrics.sort(key=lambda m: db_source.METRIC_ORDER.index(m["key"]) if m["key"] in db_source.METRIC_ORDER else 99)
             out.append({
-                **i,
+                **i, "metrics": metrics,
                 "tags": e.get("tags", []),
                 "feature": e.get("feature") or (i.get("summary") or ""),
                 "fit": e.get("fit", ""),

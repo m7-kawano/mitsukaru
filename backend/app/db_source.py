@@ -31,8 +31,15 @@ METRIC_INFO: dict[str, dict[str, str]] = {
     "rev_per_emp": {"label": "従業員1人あたり売上", "unit": "yen"},
     "rev_yoy": {"label": "売上の前年比", "unit": "pct"},
     "emp_yoy": {"label": "従業員数の前年比", "unit": "pct"},
+    "cagr": {"label": "売上の年平均成長率", "unit": "pct"},
+    "emp_cagr": {"label": "従業員数の年平均成長率", "unit": "pct"},
+    "profit_per_emp": {"label": "従業員1人あたり利益", "unit": "yen"},
+    "rd_ratio": {"label": "研究開発費率", "unit": "pct"},
 }
-METRIC_ORDER = list(METRIC_INFO)
+# 業界の数字として出さない指標。平均年収は業界間の差より業界内のばらつきのほうが大きく、
+# 「この業界は年収が高い」と読ませてしまうため（README「4. 読むときの注意」）
+HIDDEN_METRICS = {"avg_salary"}
+METRIC_ORDER = ["revenue", "employee_count", "cagr", "emp_cagr", "equity_ratio", "profit_margin", "rev_per_emp", "profit_per_emp", "rd_ratio"]
 
 
 def database_url() -> Optional[str]:

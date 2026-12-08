@@ -54,7 +54,11 @@ def test_catalog_prefers_db_then_falls_back(tmp_path):
     assert db.mode() == "db" and db.get("game")["stability"] == 4.14
     assert db.get("game")["fit"]  # 人が書いた紹介文が重なる
 
-    down = Catalog(loader=lambda: None)  # DBにつながらない
+    import shutil
+    from app import config
+    for f in ("meta.json", "industries.json"):
+        shutil.copy(config.DATA_DIR / f, tmp_path / f)
+    down = Catalog(data_dir=tmp_path, loader=lambda: None)  # DBにも控えにもつながらない
     assert down.mode() == "provisional"
     assert len(down.industries()) == 6
 
@@ -75,3 +79,18 @@ def test_no_database_url_means_no_connection(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("APP_DATABASE_URL", raising=False)
     assert db_source.load_from_db() is None
+
+
+def test_snapshot_labels_are_tidied_and_salary_hidden(tmp_path):
+    import json
+    import shutil
+    from app import config
+    for f in ("meta.json", "industries.json"):
+        shutil.copy(config.DATA_DIR / f, tmp_path / f)
+    raw = lambda k: {"key": k, "label": k, "unit": "raw", "median": 1.0, "p25": 0.5, "p75": 2.0, "n": 10}
+    ind = {"id": "game", "name": "ゲーム", "companyCount": 37, "definition": None, "summary": "s", "stability": 4.0, "growth": 2.4,
+           "stabilityN": 37, "growthN": 37, "metrics": [raw("avg_salary"), raw("cagr"), raw("revenue")], "trend": {}}
+    (tmp_path / "db_snapshot.json").write_text(json.dumps({"fetchedAt": "x", "industries": [ind]}), encoding="utf-8")
+    m = Catalog(data_dir=tmp_path, loader=lambda: None).get("game")["metrics"]
+    assert [x["key"] for x in m] == ["revenue", "cagr"]  # 平均年収は出さない
+    assert m[1]["label"] == "売上の年平均成長率" and m[1]["unit"] == "pct"
