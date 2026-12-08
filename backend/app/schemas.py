@@ -1,21 +1,19 @@
 """API とデータベースで使うデータの形（画面側の src/api.ts と対応）。"""
 
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
-AxisKey = Literal["stability", "challenge", "expertise", "teamwork", "results", "freedom"]
-AXIS_KEYS: tuple[str, ...] = ("stability", "challenge", "expertise", "teamwork", "results", "freedom")
+AxisKey = Literal["stability", "growth"]
+AXIS_KEYS: tuple[str, ...] = ("stability", "growth")
 FeatureId = Literal["match", "retake"]
 
 
 class Axes(BaseModel):
-    stability: int = Field(ge=0, le=100)
-    challenge: int = Field(ge=0, le=100)
-    expertise: int = Field(ge=0, le=100)
-    teamwork: int = Field(ge=0, le=100)
-    results: int = Field(ge=0, le=100)
-    freedom: int = Field(ge=0, le=100)
+    """ユーザーの希望（1〜5の整数。DBの user_assessments と同じ尺度）"""
+
+    stability: int = Field(ge=1, le=5)
+    growth: int = Field(ge=1, le=5)
 
 
 class HomeItem(BaseModel):
@@ -29,12 +27,20 @@ DEFAULT_HOME = [HomeItem(id=i, visible=True) for i in ("match", "retake")]
 class UserState(BaseModel):
     """1人分の保存データ（個人を特定する情報は持たない）"""
 
-    answers: list[Optional[int]] = Field(default_factory=lambda: [None] * 8)
+    answers: list[Optional[int]] = Field(default_factory=lambda: [None] * 2)
     adjusted: Optional[Axes] = None
     feedback: Optional[Literal["fit", "adjust"]] = None
     diagnosed: bool = False  # 診断を終えた、またはスキップした
     skipped: bool = False  # 診断をスキップした（相性スコアは出さない）
     home: list[HomeItem] = Field(default_factory=lambda: [h.model_copy() for h in DEFAULT_HOME])
+
+    @model_validator(mode="before")
+    @classmethod
+    def _legacy(cls, v: Any) -> Any:
+        """6軸・8問だった頃の保存データは、診断をやり直してもらう（スキップ済みの人はそのまま）"""
+        if isinstance(v, dict) and (len(v.get("answers") or []) not in (0, 2) or "challenge" in (v.get("adjusted") or {})):
+            v = {**v, "answers": [None, None], "adjusted": None, "feedback": None, "diagnosed": bool(v.get("skipped"))}
+        return v
 
     @field_validator("home", mode="before")
     @classmethod
@@ -48,7 +54,7 @@ class UserState(BaseModel):
 
 # ---- リクエスト ----
 class DiagnosisIn(BaseModel):
-    answers: list[int] = Field(min_length=8, max_length=8)
+    answers: list[int] = Field(min_length=2, max_length=2)
 
     @field_validator("answers")
     @classmethod

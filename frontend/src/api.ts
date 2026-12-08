@@ -1,13 +1,16 @@
 /**
  * サーバー（backend/：Python・FastAPI）との通信。型は backend/app/schemas.py と対応。
  *
- * 業界データ  … サーバーの app/catalog.py が提供（data/industries.json。★先輩のEDINET集計DBに差し替える）
+ * 業界データ  … サーバーの app/catalog.py が提供（Neon PostgreSQL。つながらないときは保存済みの控え）
  * 保存        … サーバーの SQLite に匿名IDで保存（Cookie は HttpOnly のため画面からは読めない）
  */
 
-export type AxisKey = 'stability' | 'challenge' | 'expertise' | 'teamwork' | 'results' | 'freedom'
+export type AxisKey = 'stability' | 'growth'
+/** あなたの希望（1〜5）。DBの安定性・成長性スコアと同じ尺度 */
 export type Axes = Record<AxisKey, number>
 export type FeatureId = 'match' | 'retake'
+/** db＝DBから取得 / snapshot＝DBの保存済みの控え / provisional＝概算値（DBにも控えにもつながらないとき） */
+export type DataMode = 'db' | 'snapshot' | 'provisional'
 
 export interface HomeItem { id: FeatureId; visible: boolean }
 export interface UserState {
@@ -28,36 +31,45 @@ export interface Me {
   storage: { retentionDays: number; expiresOn: string }
 }
 export interface Meta {
-  axes: { key: AxisKey; label: string }[]
+  axes: { key: AxisKey; label: string; hint: string }[]
   questions: string[]
   scale: string[]
   source: string
   referenceNote: string
+  dataMode: DataMode
   retentionDays: number
 }
-/** 一覧の1行。診断をスキップした場合、score と reason は null */
+/** 一覧の1行。診断をスキップした場合、score・reason・rank は null */
 export interface IndustryListItem {
-  id: string; name: string; companyCount: number; tags: string[]; feature: string
+  id: string; name: string; companyCount: number | null; tags: string[]; feature: string
+  stability: number; growth: number
+  rank: number | null; tie: boolean
   score: number | null; reason: string | null
 }
-export interface IndustryMatch {
-  score: number
-  reason: string
-  bestAxis: AxisKey
-  axes: { axis: AxisKey; label: string; you: number; industry: number }[]
-  strengths: AxisKey[]
-  gaps: AxisKey[]
+export interface IndustryList {
+  items: IndustryListItem[]
+  /** 1位でも相性が低い：「志向に近い業界が見つかりませんでした」を出す */
+  noMatch: boolean
+  /** 6業界の相性が近い値に固まっている（真ん中に答えた人） */
+  lowContrast: boolean
+  source: string; dataMode: DataMode
 }
-/** null の数字は、集計データが届くまで画面に「準備中」と表示される */
-export interface IndustryNumbers {
-  avgSalary: number | null; opMargin: number | null; revenueCagr: number | null; employeeGrowth: number | null; equityRatio: number | null
+export interface MatchAxis { axis: AxisKey; label: string; you: number; industry: number; diff: number; n: number | null }
+export interface IndustryMatch { score: number; distance: number; reason: string; axes: MatchAxis[] }
+/** 指標の中央値と四分位。値が無ければ null（0として扱わない） */
+export interface IndustryMetric {
+  key: string; label: string; unit: 'yen' | 'people' | 'pct' | 'raw'
+  median: number | null; p25: number | null; p75: number | null; n: number | null
 }
+export interface TrendPoint { fy: number; median: number | null; p25: number | null; p75: number | null; n: number | null }
 export interface IndustryDetail {
-  id: string; name: string; companyCount: number; tags: string[]
-  feature: string; fit: string; caution: string
-  highlights: string[]; numbers: IndustryNumbers
+  id: string; name: string; companyCount: number | null; tags: string[]
+  definition: string | null; summary: string; fit: string; caution: string
+  stability: number; growth: number; stabilityN: number | null; growthN: number | null
+  metrics: IndustryMetric[]
+  trend: Record<string, TrendPoint[]>
   match: IndustryMatch | null
-  source: string; referenceNote: string
+  source: string; referenceNote: string; dataMode: DataMode
 }
 
 export class ApiError extends Error {
@@ -108,7 +120,7 @@ export const api = {
   updateMe: (patch: Partial<Pick<UserState, 'adjusted' | 'feedback' | 'home'>>) => request<Me>('PATCH', '/me', patch),
   deleteAll: () => request<void>('DELETE', '/me'),
 
-  // ---- 業界データ（サーバー側：data/industries.json。先輩のEDINET集計DBに差し替える） ----
-  getIndustries: () => request<{ items: IndustryListItem[] }>('GET', '/industries'),
+  // ---- 業界データ（サーバー側：DB → 控え → 概算値の順） ----
+  getIndustries: () => request<IndustryList>('GET', '/industries'),
   getIndustry: (id: string) => request<IndustryDetail>('GET', `/industries/${encodeURIComponent(id)}`),
 }

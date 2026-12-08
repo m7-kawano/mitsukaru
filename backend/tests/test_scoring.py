@@ -1,46 +1,80 @@
-from app.catalog import catalog
-from app.scoring import calc_axes, clarity, match, rank
+import math
 
-from .conftest import CHALLENGE, STABLE
+from app.catalog import Catalog
+from app.scoring import MAX_DISTANCE, affinity, calc_axes, clarity, distance, match, rank
 
-
-def test_axes_range_and_direction():
-    hi = calc_axes([5] * 8, catalog)
-    lo = calc_axes([1] * 8, catalog)
-    assert all(0 <= v <= 100 for v in hi.values())
-    assert all(hi[k] >= lo[k] for k in ("expertise", "teamwork", "results", "freedom"))
-    stable = calc_axes(STABLE, catalog)
-    challenge = calc_axes(CHALLENGE, catalog)
-    assert stable["stability"] > challenge["stability"]
-    assert challenge["challenge"] > stable["challenge"]
+from .conftest import CHALLENGE, LOW, MIDDLE, STABLE
 
 
-def test_reverse_keyed_weight():
-    # 「安定」を強く望むほど「挑戦」は少し下がる（逆向きの重み）
-    a = calc_axes([5, 3, 3, 3, 3, 3, 3, 3], catalog)
-    b = calc_axes([1, 3, 3, 3, 3, 3, 3, 3], catalog)
-    assert a["challenge"] < b["challenge"]
+def fake(**scores: tuple[float, float]) -> list[dict]:
+    return [{"id": k, "name": k, "stability": s, "growth": g, "stabilityN": 10, "growthN": 10} for k, (s, g) in scores.items()]
+
+
+def test_axes_are_the_answers():
+    assert calc_axes([5, 2]) == {"stability": 5, "growth": 2}
+    assert calc_axes([None, 4]) == {"stability": 3, "growth": 4}
+
+
+def test_affinity_uses_fixed_denominator():
+    assert math.isclose(MAX_DISTANCE, 5.657, abs_tol=0.001)
+    assert affinity(0) == 100
+    assert affinity(MAX_DISTANCE) == 0
+    # READMEの実測値：安定5・成長2 でゲーム（4.14, 2.41付近）は83%
+    assert affinity(distance({"stability": 4.14, "growth": 2.44}, {"stability": 5, "growth": 2})) == 83
+
+
+def test_distance_not_weighted_sum(cat: Catalog):
+    # 全部5と答えた人に、スコアの高い業界ばかりが並ぶ加算方式にはなっていない（近さで決まる）
+    inds = fake(a=(4.5, 4.5), b=(2.5, 2.5))
+    assert rank(inds, {"stability": 1, "growth": 1}, cat)["rows"][0]["industry"]["id"] == "b"
+
+
+def test_tie_when_distances_are_close(cat: Catalog):
+    # README：安定2・成長5 でITコンサル（距離1.41）と通信（1.43）は0.02差 → 同着
+    inds = fake(consulting=(3.32, 4.47), infra=(2.97, 3.97), game=(4.14, 2.44))
+    r = rank(inds, {"stability": 2, "growth": 5}, cat)
+    top = r["rows"][:2]
+    assert {x["industry"]["id"] for x in top} >= {"consulting"}
+    assert r["rows"][0]["rank"] == 1 and all(x["rank"] >= 1 for x in r["rows"])
+    near = fake(x=(3.0, 3.0), y=(3.0, 3.03), z=(5.0, 5.0))
+    rr = rank(near, {"stability": 3, "growth": 3}, cat)["rows"]
+    assert [(x["rank"], x["tie"]) for x in rr] == [(1, True), (1, True), (3, False)]
+
+
+def test_no_match_when_everything_is_far(cat: Catalog):
+    inds = fake(a=(4.14, 2.44), b=(2.97, 3.97), c=(3.32, 4.47))
+    assert rank(inds, {"stability": 1, "growth": 1}, cat)["noMatch"] is True  # 最高でも40%未満
+    assert rank(inds, {"stability": 4, "growth": 3}, cat)["noMatch"] is False
+
+
+def test_low_contrast_in_the_middle(cat: Catalog):
+    inds = fake(a=(3.73, 3.44), b=(3.64, 3.64), c=(3.32, 4.47))
+    assert rank(inds, {"stability": 3, "growth": 3}, cat)["lowContrast"] is True
 
 
 def test_clarity():
-    assert clarity([3, 3, 3, 3, 3, 3, 3, 4])["level"] == "low"
+    assert clarity(MIDDLE)["level"] == "low"
     assert clarity(STABLE)["level"] == "clear"
 
 
-def test_match_and_ranking_changes_with_answers():
-    m = match(catalog.get("sier"), calc_axes(STABLE, catalog), catalog)
-    assert 0 <= m["score"] <= 100 and len(m["axes"]) == 6
-    assert m["reason"].endswith("と合いそうです")
+def test_match_reason_and_axes(cat: Catalog):
+    ind = cat.get("game")
+    m = match(ind, {"stability": 5, "growth": 2}, cat)
+    assert 0 <= m["score"] <= 100 and [a["axis"] for a in m["axes"]] == ["stability", "growth"]
+    assert m["reason"]
 
-    def top(answers):
-        return rank(catalog.industries(), calc_axes(answers, catalog), catalog)[0]["industry"]["id"]
+
+def test_ranking_changes_with_answers(cat: Catalog):
+    def top(a):
+        return rank(cat.industries(), {"stability": a[0], "growth": a[1]}, cat)["rows"][0]["industry"]["id"]
     assert top(STABLE) != top(CHALLENGE)
+    assert top(LOW) is not None
 
 
-def test_industry_data_is_complete():
-    inds = catalog.industries()
-    assert [i["id"] for i in inds] == ["it-consulting", "web-saas", "telecom-infra", "sier", "entertainment", "game"]
+def test_industry_data_is_complete(cat: Catalog):
+    inds = cat.industries()
+    assert sorted(i["id"] for i in inds) == sorted(["it_consulting", "it_web_saas", "it_infra", "it_sier", "entertainment", "game"])
     for i in inds:
-        assert set(i["traits"]) == {a["key"] for a in catalog.meta["axes"]}
-        assert set(i["reasons"]) <= set(i["traits"])
+        assert 1 <= i["stability"] <= 5 and 1 <= i["growth"] <= 5
         assert i["feature"] and i["fit"] and i["caution"]
+    assert cat.mode() == "provisional"

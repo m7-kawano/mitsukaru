@@ -8,7 +8,7 @@
 
 主な役割
   - 診断と、6業界との相性スコア（scoring.py）
-  - 業界データの提供（catalog.py：data/industries.json）
+  - 業界データの提供（catalog.py → db_source.py：Neon PostgreSQL。つながらないときは data/db_snapshot.json）
   - 利用者データの保存（store.py：匿名ID + SQLite、90日で自動削除）
 """
 
@@ -59,9 +59,10 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         purge_if_due()
+        cat.dataset()  # 起動時にDBへつないで、使うデータ（DB／控え／概算値）をログに出す
         yield
 
-    app = FastAPI(title="Mitsukaru API", version="2.0.0", lifespan=lifespan)
+    app = FastAPI(title="Mitsukaru API", version="3.0.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:5173"],
@@ -109,7 +110,7 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
                             httponly=True, samesite="lax", secure=config.COOKIE_SECURE, path="/")
 
     def axes_of(state: UserState) -> dict[str, int]:
-        return state.adjusted.model_dump() if state.adjusted else calc_axes(state.answers, cat)
+        return state.adjusted.model_dump() if state.adjusted else calc_axes(state.answers)
 
     def build_me(ctx: Ctx) -> dict[str, Any]:
         s = ctx.state
@@ -119,7 +120,7 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
             "exists": True,
             "state": s.model_dump(),
             "axes": axes_of(s),
-            "computedAxes": calc_axes(s.answers, cat),
+            "computedAxes": calc_axes(s.answers),
             "skipped": s.skipped,
             "clarity": clarity(s.answers),
             "storage": {
@@ -137,7 +138,7 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
     # ---------------------------------------------------------------- 基本
     @app.get("/api/health")
     def health() -> dict[str, Any]:
-        return {"status": "ok"}
+        return {"status": "ok", "dataMode": cat.mode()}
 
     @app.get("/api/meta")
     def meta() -> dict[str, Any]:
@@ -204,17 +205,22 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
     # ---------------------------------------------------------------- 業界
     @app.get("/api/industries")
     def list_industries(request: Request) -> dict[str, Any]:
-        """6業界を相性の高い順に返す"""
+        """6業界を相性の高い順に返す（同着・近い業界なし・差が小さい、の判定つき）"""
         ctx = require_diagnosed(request)
-        if ctx.state.skipped:  # 診断なし：データファイルの順に並べ、スコアは出さない
-            rows = [{"industry": i, "match": None} for i in cat.industries()]
+        inds = cat.industries()
+        extra: dict[str, Any] = {"noMatch": False, "lowContrast": False}
+        if ctx.state.skipped:  # 診断なし：決まった順に並べ、スコアは出さない
+            rows = [{"industry": i, "match": None, "rank": None, "tie": False} for i in inds]
         else:
-            rows = rank(cat.industries(), axes_of(ctx.state), cat)
+            ranked = rank(inds, axes_of(ctx.state), cat)
+            rows, extra = ranked["rows"], {"noMatch": ranked["noMatch"], "lowContrast": ranked["lowContrast"]}
         return {"items": [{
             "id": r["industry"]["id"], "name": r["industry"]["name"], "companyCount": r["industry"]["companyCount"],
             "tags": r["industry"]["tags"], "feature": r["industry"]["feature"],
+            "stability": r["industry"]["stability"], "growth": r["industry"]["growth"],
+            "rank": r["rank"], "tie": r["tie"],
             "score": r["match"]["score"] if r["match"] else None, "reason": r["match"]["reason"] if r["match"] else None,
-        } for r in rows]}
+        } for r in rows], **extra, **cat.source()}
 
     @app.get("/api/industries/{industry_id}")
     def industry_detail(industry_id: str, request: Request) -> dict[str, Any]:
@@ -222,8 +228,10 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
         i = get_industry(industry_id)
         return {
             "id": i["id"], "name": i["name"], "companyCount": i["companyCount"], "tags": i["tags"],
-            "feature": i["feature"], "fit": i["fit"], "caution": i["caution"],
-            "highlights": i["highlights"], "numbers": i["numbers"],
+            "definition": i["definition"], "summary": i["summary"] or i["feature"],
+            "fit": i["fit"], "caution": i["caution"],
+            "stability": i["stability"], "growth": i["growth"], "stabilityN": i["stabilityN"], "growthN": i["growthN"],
+            "metrics": i["metrics"], "trend": i["trend"],
             "match": None if ctx.state.skipped else match(i, axes_of(ctx.state), cat),
             **cat.source(),
         }

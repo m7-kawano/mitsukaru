@@ -6,24 +6,25 @@
  *   ui.tsx  … 共通のUI部品
  *   App.tsx … 画面（6画面）と状態管理（このファイル）
  *
- * マッチングは「業界」単位（EDINETから集計した6業界）。
+ * マッチングは「業界」単位（EDINETから集計した6業界）。軸は安定性・成長性の2つだけ。
+ * 業界の数字はサーバーがDB（Neon PostgreSQL）から取得する（つながらないときは保存済みの控え）。
  * データの保存・相性スコアの計算はすべてサーバー側で行う。
  * 画面側は、表示とすばやい反応（スライダーなど）のための一時的な状態だけを持つ。
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer, Tooltip } from 'recharts'
 import {
   ArrowRight, Building2, CalendarClock, ChevronRight, Compass, Database, FastForward, House, Info, Lock, RefreshCw, RotateCcw, Settings,
   ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Upload, WifiOff, X, ChevronLeft, ThumbsUp, TriangleAlert, Users, ChartNoAxesColumn,
 } from 'lucide-react'
 import {
   api, ApiError,
-  type Axes, type AxisKey, type FeatureId, type HomeItem, type IndustryDetail as IndustryDetailData, type IndustryListItem, type Me, type Meta,
+  type Axes, type AxisKey, type DataMode, type FeatureId, type HomeItem, type IndustryDetail as IndustryDetailData, type IndustryList, type Me, type Meta,
 } from './api'
 import {
   AppHeader, Btn, Card, Sheet, Sidebar, Skeleton, Tag, TermContext, Term, GLOSSARY, type NavItem, type TermKey,
 } from './ui'
 import { Check, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react'
+import { fmtMetric, TrendChart, ValueMap } from './charts'
 
 // =====================================================================
 // 定数
@@ -35,9 +36,20 @@ const SCREEN_TITLE: Record<Screen, string> = {
 }
 const HOME_FEATURES: Record<FeatureId, { label: string; desc: string; icon: ReactNode }> = {
   match: { label: '合う業界を見る', desc: '診断結果に近い順に6業界を一覧', icon: <Building2 size={22} strokeWidth={1.75} /> },
-  retake: { label: '診断をやり直す', desc: '8問・約30秒', icon: <RotateCcw size={22} strokeWidth={1.75} /> },
+  retake: { label: '診断をやり直す', desc: '2問・約10秒', icon: <RotateCcw size={22} strokeWidth={1.75} /> },
 }
-const fmtNum = (v: number | null, unit: string) => (v === null ? null : `${v}${unit}`)
+const SOURCE = '出典: 金融庁 EDINET'
+
+/** 出典の表示（データを出す画面すべてに入れる）。DBにつながっていないときは、その旨も出す */
+function SourceNote({ mode, className = '' }: { mode?: DataMode; className?: string }) {
+  return (
+    <p className={`text-xs text-navy-500 ${className}`}>
+      {SOURCE}
+      {mode === 'snapshot' && '（保存済みのデータを表示しています）'}
+      {mode === 'provisional' && '（概算値を表示しています。DBにつながると本来の数字に切り替わります）'}
+    </p>
+  )
+}
 
 // ---- はじめの画面 -------------------------------------------------------
 function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
@@ -50,9 +62,9 @@ function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () =>
         <p className="text-xl font-bold text-navy-800 mt-4 leading-relaxed">自分に合う業界を、<br />根拠つきで。</p>
         <ul className="mt-10 space-y-3 text-left w-full max-w-xs">
           {([
-            [<SlidersHorizontal key="i" size={20} />, '8問の価値観診断（約30秒）'],
+            [<SlidersHorizontal key="i" size={20} />, '2問の価値観診断（約10秒）'],
             [<Building2 key="i" size={20} />, 'IT・ゲーム・エンタメなど6つの業界から選べる'],
-            [<ShieldCheck key="i" size={20} />, 'EDINETの公開データをもとに集計'],
+            [<ShieldCheck key="i" size={20} />, '金融庁 EDINETの公開データをもとに集計'],
           ] as [ReactNode, string][]).map(([icon, text], i) => (
             <li key={i} className="flex items-center gap-3 text-navy-700">
               <span className="size-9 rounded-full bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">{icon}</span>
@@ -61,7 +73,7 @@ function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () =>
           ))}
         </ul>
       </div>
-      <Btn onClick={onStart} className="w-full text-lg min-h-14 mt-8">30秒で診断をはじめる<ArrowRight size={20} /></Btn>
+      <Btn onClick={onStart} className="w-full text-lg min-h-14 mt-8">10秒で診断をはじめる<ArrowRight size={20} /></Btn>
       <Btn variant="ghost" onClick={onSkip} className="w-full mt-1"><FastForward size={18} />診断をスキップして業界を見る</Btn>
       <p className="mt-2 text-xs text-navy-500 text-center flex items-center justify-center gap-1">
         <Lock size={12} />入力した内容はあなただけが見られます。いつでも削除できます
@@ -153,8 +165,8 @@ function QuizScreen(props: {
         </>
       ) : (
         <>
-          <h2 className="mt-6 text-2xl font-bold text-navy-900">8問すべてに答えました</h2>
-          <p className="mt-2 text-sm text-navy-600 leading-relaxed">回答をもとに、あなたの価値観の傾向と、6つの業界との相性を計算します。</p>
+          <h2 className="mt-6 text-2xl font-bold text-navy-900">2問すべてに答えました</h2>
+          <p className="mt-2 text-sm text-navy-600 leading-relaxed">あなたの「安定性」「成長性」の希望と、6つの業界の近さを計算します。</p>
         </>
       )}
     </div>
@@ -162,42 +174,33 @@ function QuizScreen(props: {
 }
 
 // ---- 診断結果 -----------------------------------------------------------
-function ResultScreen({ meta, me, axes, onFit, onAdjust, onSlide, onReset }: {
-  meta: Meta; me: Me; axes: Axes; onFit: () => void; onAdjust: () => void; onSlide: (a: Axes) => void; onReset: () => void
+function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, onReset }: {
+  meta: Meta; me: Me; axes: Axes; rows: IndustryList | null; mode: DataMode
+  onFit: () => void; onAdjust: () => void; onSlide: (a: Axes) => void; onReset: () => void
 }) {
-  const data = meta.axes.map((a) => ({ axis: a.label, value: axes[a.key] }))
   const label = (k: AxisKey) => meta.axes.find((a) => a.key === k)!.label
-  const sorted = [...meta.axes.map((a) => a.key)].sort((a, b) => axes[b] - axes[a])
-  const [t1, t2] = sorted
-  const low = sorted[sorted.length - 1]
   const feedback = me.state.feedback
+  const level = (v: number) => (v >= 4 ? '高め' : v <= 2 ? '低め' : '真ん中')
 
   return (
     <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8">
       <p className="text-sm font-bold text-blue-700">診断結果</p>
-      <h2 className="text-xl font-bold text-navy-900 mt-1 lg:text-2xl">あなたの価値観の傾向</h2>
+      <h2 className="text-xl font-bold text-navy-900 mt-1 lg:text-2xl">あなたの希望</h2>
       <div className="lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
-        <div className="h-64 lg:h-80 -mx-2 mt-2">
-          <ResponsiveContainer width="100%" height="100%">
-            <RadarChart data={data} outerRadius="72%">
-              <PolarGrid stroke="#c8d1e3" />
-              <PolarAngleAxis dataKey="axis" tick={{ fill: '#26365a', fontSize: 12, fontWeight: 700 }} />
-              <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} tickCount={5} />
-              <Radar dataKey="value" stroke="#2563eb" strokeWidth={2} fill="#2563eb" fillOpacity={0.18} dot={{ r: 4, fill: '#2563eb', strokeWidth: 0 }} isAnimationActive={false} />
-              <Tooltip formatter={(v) => [`${v} / 100`, 'スコア']} />
-            </RadarChart>
-          </ResponsiveContainer>
+        <div className="mt-2 max-w-md mx-auto w-full">
+          {rows ? <ValueMap points={rows.items} you={axes} /> : <div className="h-64"><Skeleton lines={6} /></div>}
+          <p className="text-xs text-navy-500 text-center">「私」に近い業界ほど、相性が高くなります。</p>
+          <SourceNote mode={mode} className="text-center" />
         </div>
         <div className="lg:pt-4">
           <Card className="p-4">
             <p className="leading-relaxed text-navy-800">
-              回答からは<b>「{label(t1)}」</b>と<b>「{label(t2)}」</b>を重視する傾向が見えます。
-              一方で「{label(low)}」はそれほど強く出ていません。
+              あなたは<b>{label('stability')}が{level(axes.stability)}（{axes.stability}）</b>、<b>{label('growth')}が{level(axes.growth)}（{axes.growth}）</b>の希望です。
             </p>
             {me.clarity.level === 'low' && (
               <p className="mt-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex gap-1.5"><Info size={16} className="shrink-0 mt-0.5" />{me.clarity.message}</p>
             )}
-            <p className="mt-2 text-xs text-navy-500">8問の回答から計算した目安です。あなたを決めつけるものではありません。</p>
+            <p className="mt-2 text-xs text-navy-500">2つの質問への回答がそのまま目安になります。あなたを決めつけるものではありません。</p>
           </Card>
 
           <div className="mt-5">
@@ -216,8 +219,8 @@ function ResultScreen({ meta, me, axes, onFit, onAdjust, onSlide, onReset }: {
                 <div className="mt-2 space-y-2">
                   {meta.axes.map((a) => (
                     <label key={a.key} className="block">
-                      <span className="flex justify-between text-sm font-bold text-navy-700"><span>{a.label}</span><span className="tabular-nums">{axes[a.key]}</span></span>
-                      <input type="range" min={0} max={100} step={5} value={axes[a.key]} className="w-full h-11"
+                      <span className="flex justify-between text-sm font-bold text-navy-700"><span>{a.label}<span className="font-normal text-navy-500">（{a.hint}）</span></span><span className="tabular-nums">{axes[a.key]}</span></span>
+                      <input type="range" min={1} max={5} step={1} value={axes[a.key]} className="w-full h-11"
                         onChange={(e) => onSlide({ ...axes, [a.key]: Number(e.target.value) })} />
                     </label>
                   ))}
@@ -233,16 +236,18 @@ function ResultScreen({ meta, me, axes, onFit, onAdjust, onSlide, onReset }: {
 }
 
 // ---- 業界の一覧 ---------------------------------------------------------
-function ListScreen({ rows, skipped, onOpen, onDiagnose }: {
-  rows: IndustryListItem[] | null; skipped: boolean; onOpen: (id: string) => void; onDiagnose: () => void
+function ListScreen({ list, skipped, onOpen, onDiagnose }: {
+  list: IndustryList | null; skipped: boolean; onOpen: (id: string) => void; onDiagnose: () => void
 }) {
+  const rows = list?.items ?? null
   return (
     <div className="pt-4 pb-6 lg:px-6 lg:pt-6">
       <div className="px-5 lg:px-0">
         <h2 className="text-xl font-bold text-navy-900 lg:sr-only">合いそうな業界</h2>
         <p className="text-sm text-navy-600 mt-1 lg:mt-0">
-          {skipped ? 'EDINETのデータから集計した6業界です。診断すると、あなたに近い順に並びます。' : 'あなたの診断結果に近い順に、6業界を並べています。'}
+          {skipped ? 'EDINETのデータから集計した6業界です。診断すると、あなたに近い順に並びます。' : 'あなたの希望（安定性・成長性）に近い順に、6業界を並べています。'}
         </p>
+        <SourceNote mode={list?.dataMode} className="mt-1" />
       </div>
       {skipped && (
         <div className="mx-5 lg:mx-0 mt-3 rounded-2xl bg-blue-50 border border-blue-100 p-4 flex items-center gap-3">
@@ -250,14 +255,31 @@ function ListScreen({ rows, skipped, onOpen, onDiagnose }: {
           <Btn onClick={onDiagnose} className="shrink-0">診断する</Btn>
         </div>
       )}
+      {list?.noMatch && !skipped && (
+        <div className="mx-5 lg:mx-0 mt-3 rounded-2xl bg-amber-50 border border-amber-200 p-4" role="status">
+          <p className="font-bold text-amber-900 flex items-center gap-1.5"><TriangleAlert size={18} />志向に近い業界が見つかりませんでした</p>
+          <p className="mt-1 text-sm text-amber-900 leading-relaxed">あなたの希望は、6業界のどれからも離れています。下の並びは「まだ近いほう」の目安です。希望を少し変えると、近い業界が見つかるかもしれません。</p>
+          <Btn variant="secondary" onClick={onDiagnose} className="mt-2">診断をやり直す</Btn>
+        </div>
+      )}
+      {list?.lowContrast && !list.noMatch && !skipped && (
+        <p className="mx-5 lg:mx-0 mt-3 text-sm text-navy-700 bg-navy-50 rounded-xl px-3 py-2 flex gap-1.5">
+          <Info size={16} className="shrink-0 mt-0.5" />6業界の相性が近い値になっています。順位よりも、各業界の「あなたとの差」を見て選んでください。
+        </p>
+      )}
       <div className="mt-3 px-4 lg:px-0 grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4" aria-busy={rows === null}>
         {rows === null && [0, 1, 2].map((i) => <Card key={i} className="p-4"><Skeleton lines={3} /></Card>)}
-        {rows?.map((r, idx) => (
+        {rows?.map((r) => (
           <Card key={r.id} className="overflow-hidden">
             <button type="button" onClick={() => onOpen(r.id)} className="w-full text-left p-4 hover:bg-navy-50/50 active:bg-navy-50">
               <div className="flex items-start gap-3">
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-bold text-navy-500 flex items-center gap-1"><Users size={12} />{r.companyCount}社を集計{!skipped && idx === 0 && <span className="ml-2 text-blue-700">いちばん近い業界</span>}</p>
+                  <p className="text-xs font-bold text-navy-500 flex items-center gap-1 flex-wrap">
+                    {r.companyCount !== null && <><Users size={12} />{r.companyCount}社を集計</>}
+                    {r.rank !== null && !list?.noMatch && (
+                      <span className="ml-2 text-blue-700">{r.tie ? `同着${r.rank}位` : r.rank === 1 ? 'いちばん近い業界' : `${r.rank}位`}</span>
+                    )}
+                  </p>
                   <h3 className="mt-0.5 text-lg font-bold text-navy-900 leading-snug">{r.name}</h3>
                 </div>
                 {r.score !== null && (
@@ -269,7 +291,10 @@ function ListScreen({ rows, skipped, onOpen, onDiagnose }: {
               </div>
               {r.reason && <p className="mt-2 text-sm text-navy-700 leading-relaxed">{r.reason}</p>}
               <p className="mt-2 text-sm text-navy-600 leading-relaxed">{r.feature}</p>
-              <div className="mt-2 flex flex-wrap gap-1.5">{r.tags.map((t) => <Tag key={t}>{t}</Tag>)}</div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <Tag>安定性 {r.stability.toFixed(1)}</Tag><Tag>成長性 {r.growth.toFixed(1)}</Tag>
+                {r.tags.map((t) => <Tag key={t}>{t}</Tag>)}
+              </div>
               <p className="mt-2 text-sm font-bold text-navy-700 inline-flex items-center">業界紹介を見る<ChevronRight size={18} /></p>
             </button>
           </Card>
@@ -280,8 +305,9 @@ function ListScreen({ rows, skipped, onOpen, onDiagnose }: {
 }
 
 // ---- 業界紹介 -----------------------------------------------------------
-function DetailScreen({ industryId, reloadKey, axesLabel, skipped, onError }: {
-  industryId: string; reloadKey: string; axesLabel: (k: AxisKey) => string; skipped: boolean; onError: (e: unknown) => void
+function DetailScreen({ industryId, reloadKey, skipped, you, points, onError }: {
+  industryId: string; reloadKey: string; skipped: boolean; you: Axes | null
+  points: { id: string; name: string; stability: number; growth: number }[]; onError: (e: unknown) => void
 }) {
   const [d, setD] = useState<IndustryDetailData | null>(null)
   useEffect(() => {
@@ -293,20 +319,11 @@ function DetailScreen({ industryId, reloadKey, axesLabel, skipped, onError }: {
   }, [industryId, reloadKey])
 
   if (!d) return <div className="px-5 pt-6" aria-busy><Skeleton lines={8} /></div>
-  const n = d.numbers
   const m = d.match
-  const stats: { label: string; term?: TermKey; value: string | null }[] = [
-    { label: '売上の伸び（年平均）', term: '売上の伸び', value: fmtNum(n.revenueCagr, '%') },
-    { label: '従業員数の伸び', term: '従業員数の伸び', value: n.employeeGrowth === null ? null : `${n.employeeGrowth > 0 ? '+' : ''}${n.employeeGrowth}%` },
-    { label: '自己資本比率', term: '自己資本比率', value: fmtNum(n.equityRatio, '%') },
-  ]
-  const ref: { label: string; term: TermKey; value: string | null }[] = [
-    { label: '平均年収', term: '平均年収', value: fmtNum(n.avgSalary, '万円') },
-    { label: '営業利益率', term: '営業利益率', value: fmtNum(n.opMargin, '%') },
-  ]
+  const hasMetrics = d.metrics.length > 0
   return (
     <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8 lg:max-w-3xl">
-      <p className="text-xs font-bold text-navy-500 flex items-center gap-1"><Users size={12} />{d.companyCount}社を集計</p>
+      {d.companyCount !== null && <p className="text-xs font-bold text-navy-500 flex items-center gap-1"><Users size={12} />{d.companyCount}社を集計</p>}
       <div className="flex items-start gap-3">
         <h2 className="flex-1 text-2xl font-bold text-navy-900 leading-snug">{d.name}</h2>
         {m && (
@@ -321,84 +338,101 @@ function DetailScreen({ industryId, reloadKey, axesLabel, skipped, onError }: {
 
       <Card className="mt-4 p-4">
         <h3 className="font-bold text-navy-900 flex items-center gap-1.5"><Compass size={18} className="text-blue-600" />どんな業界？</h3>
-        <p className="mt-1.5 text-navy-800 leading-relaxed">{d.feature}</p>
-        <h3 className="mt-4 font-bold text-navy-900 flex items-center gap-1.5"><ThumbsUp size={18} className="text-blue-600" />向いている人</h3>
-        <p className="mt-1.5 text-navy-800 leading-relaxed">{d.fit}</p>
-        <h3 className="mt-4 font-bold text-navy-900 flex items-center gap-1.5"><TriangleAlert size={18} className="text-amber-600" />注意したいこと</h3>
-        <p className="mt-1.5 text-navy-800 leading-relaxed">{d.caution}</p>
+        <p className="mt-1.5 text-navy-800 leading-relaxed whitespace-pre-line">{d.summary}</p>
+        {d.definition && <p className="mt-2 text-xs text-navy-500 leading-relaxed">この業界の分け方：{d.definition}</p>}
+        {d.fit && <>
+          <h3 className="mt-4 font-bold text-navy-900 flex items-center gap-1.5"><ThumbsUp size={18} className="text-blue-600" />向いている人</h3>
+          <p className="mt-1.5 text-navy-800 leading-relaxed">{d.fit}</p>
+        </>}
+        {d.caution && <>
+          <h3 className="mt-4 font-bold text-navy-900 flex items-center gap-1.5"><TriangleAlert size={18} className="text-amber-600" />注意したいこと</h3>
+          <p className="mt-1.5 text-navy-800 leading-relaxed">{d.caution}</p>
+        </>}
       </Card>
 
+      {/* 解説文が「安定性スコア」「成長性スコア」という言葉を使うので、この2つを必ず併記する */}
       <Card className="mt-4 p-4">
-        <h3 className="font-bold text-navy-900 flex items-center gap-1.5"><ChartNoAxesColumn size={18} className="text-blue-600" />業界の数字（6業界の比較）</h3>
-        <ul className="mt-2 flex flex-wrap gap-1.5">{d.highlights.map((h) => <li key={h}><Tag>{h}</Tag></li>)}</ul>
-        <dl className="mt-3 divide-y divide-navy-100">
-          {stats.map((s) => (
-            <div key={s.label} className="py-2 flex items-center justify-between gap-2">
-              <dt className="text-sm text-navy-700">{s.term ? <Term k={s.term}>{s.label}</Term> : s.label}</dt>
-              <dd className={`text-sm tabular-nums ${s.value ? 'font-bold text-navy-900' : 'text-navy-400'}`}>{s.value ?? '準備中'}</dd>
+        <h3 className="font-bold text-navy-900 flex items-center gap-1.5"><ChartNoAxesColumn size={18} className="text-blue-600" />この業界のスコア（1〜5）</h3>
+        <div className="mt-2 grid grid-cols-2 gap-3">
+          {([['安定性スコア', d.stability, d.stabilityN], ['成長性スコア', d.growth, d.growthN]] as const).map(([label, v, n]) => (
+            <div key={label} className="rounded-xl bg-navy-50 p-3">
+              <p className="text-xs font-bold text-navy-600"><Term k={label}>{label}</Term></p>
+              <p className="text-3xl font-bold text-navy-900 tabular-nums leading-tight">{v.toFixed(2)}</p>
+              {n !== null && <p className="text-[11px] text-navy-500">{n}社から算出</p>}
             </div>
           ))}
-        </dl>
-        <p className="mt-2 text-xs text-navy-500">数字は{d.source}。</p>
-      </Card>
-
-      <Card className="mt-4 p-4">
-        <h3 className="font-bold text-navy-900">参考情報（ばらつきが大きい）</h3>
-        <p className="mt-1 text-xs text-navy-600 leading-relaxed">{d.referenceNote}</p>
-        <dl className="mt-2 divide-y divide-navy-100">
-          {ref.map((s) => (
-            <div key={s.label} className="py-2 flex items-center justify-between gap-2">
-              <dt className="text-sm text-navy-700"><Term k={s.term}>{s.label}</Term></dt>
-              <dd className={`text-sm tabular-nums ${s.value ? 'font-bold text-navy-900' : 'text-navy-400'}`}>{s.value ?? '準備中'}</dd>
-            </div>
-          ))}
-        </dl>
+        </div>
+        {d.dataMode === 'provisional' && <p className="mt-2 text-xs text-amber-800">※いまは概算値です。DBにつながると、実際の集計値に切り替わります。</p>}
+        <div className="mt-3 max-w-sm mx-auto"><ValueMap points={points} you={skipped ? null : you} activeId={d.id} /></div>
+        <p className="text-xs text-navy-500 text-center">全上場企業の分布をもとにした相対値です。6業界のスコアは狭い範囲に集まります。</p>
       </Card>
 
       {m && !skipped && (
         <Card className="mt-4 p-4">
-          <h3 className="font-bold text-navy-900">価値観の比較</h3>
-          <p className="mt-1 text-xs text-navy-600 flex items-center gap-3">
-            <span className="inline-flex items-center gap-1"><span className="inline-block w-4 h-2.5 rounded-sm bg-navy-300" />この業界の特徴</span>
-            <span className="inline-flex items-center gap-1"><span className="inline-block w-1 h-3.5 rounded-sm bg-blue-600" />あなたの希望</span>
-          </p>
-          <ul className="mt-2 space-y-2">
+          <h3 className="font-bold text-navy-900">あなたの希望との差</h3>
+          <ul className="mt-2 divide-y divide-navy-100">
             {m.axes.map((a) => (
-              <li key={a.axis} className="grid grid-cols-[4.5rem_1fr_3.5rem] items-center gap-2" aria-label={`${a.label}：あなた${a.you}、業界${a.industry}`}>
-                <span className="text-xs font-bold text-navy-700">{a.label}</span>
-                <div className="relative h-3 bg-navy-50 rounded-full">
-                  <div className="absolute inset-y-0 left-0 bg-navy-300 rounded-full" style={{ width: `${a.industry}%` }} />
-                  <div className="absolute -top-1 -bottom-1 w-1 bg-blue-600 rounded" style={{ left: `calc(${a.you}% - 2px)` }} />
-                </div>
-                <span className="text-xs tabular-nums text-navy-600 text-right">{a.you}／{a.industry}</span>
+              <li key={a.axis} className="py-2 flex items-center justify-between gap-2 text-sm">
+                <span className="font-bold text-navy-700">{a.label}</span>
+                <span className="tabular-nums text-navy-600">希望 {a.you}／業界 {a.industry.toFixed(1)}
+                  <b className={`ml-2 ${Math.abs(a.diff) <= 0.5 ? 'text-blue-700' : 'text-navy-900'}`}>
+                    {Math.abs(a.diff) <= 0.5 ? '近い' : a.diff > 0 ? `業界が${a.diff.toFixed(1)}高い` : `業界が${(-a.diff).toFixed(1)}低い`}
+                  </b>
+                </span>
               </li>
             ))}
           </ul>
-          {(m.strengths.length > 0 || m.gaps.length > 0) && (
-            <p className="mt-3 text-sm text-navy-800 leading-relaxed">
-              {m.strengths.length > 0 && <>合うところ：<b>{m.strengths.map(axesLabel).join('・')}</b>。</>}
-              {m.gaps.length > 0 && <> 物足りないかもしれないところ：<b>{m.gaps.map(axesLabel).join('・')}</b>。</>}
-            </p>
-          )}
           <p className="mt-2 text-xs leading-relaxed text-navy-500">
-            価値観の近さは、あなたの希望より業界が足りない分をそのまま、強すぎる分を半分だけ差し引いて計算しています。
-            業界の特徴（6軸）は暫定の値で、集計データが届き次第、見直します。
+            相性は、あなたの希望と業界のスコアの「距離」から計算しています（年収は使っていません）。
           </p>
         </Card>
       )}
+
+      <Card className="mt-4 p-4">
+        <h3 className="font-bold text-navy-900">業界の数字（最新年度）</h3>
+        {hasMetrics ? (
+          <>
+            <p className="mt-1 text-xs text-navy-600 leading-relaxed">会社ごとの差が大きいため、<Term k="中央値">中央値</Term>と、真ん中の半分の会社が入る範囲（<Term k="四分位">25〜75%</Term>）で示します。</p>
+            <dl className="mt-2 divide-y divide-navy-100">
+              {d.metrics.map((x) => {
+                const med = fmtMetric(x.unit, x.median)
+                const lo = fmtMetric(x.unit, x.p25), hi = fmtMetric(x.unit, x.p75)
+                return (
+                  <div key={x.key} className="py-2 flex items-center justify-between gap-2">
+                    <dt className="text-sm text-navy-700">
+                      {x.key === 'profit_margin' ? <Term k="経常利益率">{x.label}</Term> : x.key === 'equity_ratio' ? <Term k="自己資本比率">{x.label}</Term> : x.label}
+                    </dt>
+                    <dd className="text-right">
+                      <span className={`block text-sm tabular-nums ${med ? 'font-bold text-navy-900' : 'text-navy-400'}`}>{med ?? '準備中'}</span>
+                      {lo && hi && <span className="block text-[11px] text-navy-500 tabular-nums">{lo}〜{hi}{x.n !== null && `（${x.n}社）`}</span>}
+                    </dd>
+                  </div>
+                )
+              })}
+            </dl>
+          </>
+        ) : <p className="mt-2 text-sm text-navy-500">業界の数字は準備中です（DBにつながると表示されます）。</p>}
+      </Card>
+
+      <Card className="mt-4 p-4">
+        <h3 className="font-bold text-navy-900">推移</h3>
+        <TrendChart trend={d.trend} />
+      </Card>
+
+      <p className="mt-3 text-xs text-navy-500 leading-relaxed">{d.referenceNote}</p>
+      <SourceNote mode={d.dataMode} className="mt-1" />
     </div>
   )
 }
 
 // ---- ホーム -------------------------------------------------------------
-function HomeScreen({ meta, me, setItems, nextAction, onFeature, onSeeResult }: {
-  meta: Meta; me: Me; setItems: (v: HomeItem[]) => void
+function HomeScreen({ me, setItems, nextAction, onFeature, onSeeResult }: {
+  me: Me; setItems: (v: HomeItem[]) => void
   nextAction: { text: string; onClick: () => void }; onFeature: (id: FeatureId) => void; onSeeResult: () => void
 }) {
   const [editing, setEditing] = useState(false)
   const items = me.state.home
-  const top = [...meta.axes].sort((a, b) => me.axes[b.key] - me.axes[a.key]).slice(0, 2)
-  const skipped = me.state.skipped
+    const skipped = me.state.skipped
   const move = (i: number, d: -1 | 1) => {
     const next = [...items]
     const j = i + d
@@ -422,7 +456,7 @@ function HomeScreen({ meta, me, setItems, nextAction, onFeature, onSeeResult }: 
         <p className="mt-3 text-sm text-navy-600">診断をスキップしています。診断すると、相性の高い順に業界が並びます。</p>
       ) : (
         <button type="button" onClick={onSeeResult} className="mt-3 w-full min-h-11 text-left text-sm text-navy-600 flex items-center gap-1 hover:text-navy-900">
-          あなたの傾向：<b className="text-navy-800">{top.map((a) => a.label).join('・')}</b>を重視<ChevronRight size={16} className="ml-auto" />
+          あなたの希望：<b className="text-navy-800">安定性 {me.axes.stability}・成長性 {me.axes.growth}</b><ChevronRight size={16} className="ml-auto" />
         </button>
       )}
 
@@ -485,7 +519,7 @@ function SettingsScreen({ me, meta, onDelete, onRetake }: { me: Me; meta: Meta; 
         <Btn variant="secondary" className="w-full mt-2" onClick={onRetake}><RotateCcw size={18} />診断をやり直す</Btn>
         <p className="mt-3 text-xs text-navy-500 flex items-start gap-1.5">
           <Sparkles size={14} className="shrink-0 mt-px text-blue-600" />
-          マッチングは業界単位です。{meta.source}をもとにしています。
+          マッチングは業界単位です。{meta.source}のデータをもとにしています。
         </p>
       </Card>
 
@@ -516,7 +550,7 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false)
   // スライダーをすぐ反応させるための一時的な値
   const [localAxes, setLocalAxes] = useState<Axes | null>(null)
-  const [rows, setRows] = useState<IndustryListItem[] | null>(null)
+  const [list, setList] = useState<IndustryList | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [modal, setModal] = useState<'delete' | null>(null)
@@ -529,7 +563,7 @@ export default function App() {
   const timers = useRef<Record<string, number>>({})
 
   const resetLocal = useCallback(() => {
-    setMe(null); setRows(null); setSelectedId(null); setLocalAxes(null)
+    setMe(null); setList(null); setSelectedId(null); setLocalAxes(null)
     setDraftAnswers([]); setQuizIndex(0); setModal(null); setTerm(null)
   }, [])
 
@@ -612,7 +646,7 @@ export default function App() {
 
   // ---- 業界一覧の読み込み（診断結果が変わったら読み直す） ----
   const profileKey = me ? JSON.stringify([me.axes, me.state.skipped]) : ''
-  const needRows = screen === 'list' || (screen === 'detail' && rows === null)
+  const needRows = screen === 'list' || screen === 'result' || (screen === 'detail' && list === null)
   useEffect(() => {
     if (!me?.state.diagnosed || !needRows) return
     let alive = true
@@ -620,7 +654,7 @@ export default function App() {
       await flush()
       try {
         const r = await api.getIndustries()
-        if (alive) setRows(r.items)
+        if (alive) setList(r)
       } catch (e) {
         if (alive) onError(e)
       }
@@ -647,7 +681,7 @@ export default function App() {
     try {
       await flush()
       const m = await api.saveDiagnosis({ answers: draftAnswers as number[] })
-      setMe(m); setLocalAxes(null); setRows(null)
+      setMe(m); setLocalAxes(null); setList(null)
       go('result')
     } catch (e) {
       onError(e)
@@ -660,7 +694,7 @@ export default function App() {
   const skipDiagnosis = async () => {
     try {
       const m = await api.skipDiagnosis()
-      setMe(m); setLocalAxes(null); setRows(null)
+      setMe(m); setLocalAxes(null); setList(null)
       go('list')
     } catch (e) {
       onError(e)
@@ -690,9 +724,9 @@ export default function App() {
   const skipped = !!me?.state.skipped
   const showNav = !!me?.state.diagnosed && screen !== 'welcome' && screen !== 'quiz'
   const showHeader = screen !== 'welcome' && screen !== 'quiz'
+  const rows = list?.items ?? null
   const curIdx = rows?.findIndex((r) => r.id === selectedId) ?? -1
   const nextIndustry = rows && curIdx >= 0 ? rows[curIdx + 1] : undefined
-  const axesLabel = (k: AxisKey) => meta?.axes.find((a) => a.key === k)?.label ?? k
 
   const nextAction = useMemo(() => {
     if (me?.state.skipped) return { text: '診断して、自分に近い業界を調べよう', target: 'quiz' as const }
@@ -776,19 +810,19 @@ export default function App() {
                   onImport={() => setToast('この機能は準備中です')} onSkip={() => void skipDiagnosis()} />
               )}
               {screen === 'result' && me && axes && (
-                <ResultScreen meta={meta} me={me} axes={axes}
+                <ResultScreen meta={meta} me={me} axes={axes} rows={list} mode={list?.dataMode ?? meta.dataMode}
                   onFit={() => { setLocalAxes(null); patchLocal({ feedback: 'fit', adjusted: null }); void save({ adjusted: null, feedback: 'fit' }) }}
                   onAdjust={() => { setLocalAxes(me.axes); patchLocal({ feedback: 'adjust' }); void save({ adjusted: me.axes, feedback: 'adjust' }) }}
                   onSlide={(a) => { setLocalAxes(a); schedule('adjusted', { adjusted: a }) }}
                   onReset={() => { setLocalAxes(me.computedAxes); schedule('adjusted', { adjusted: me.computedAxes }) }} />
               )}
               {screen === 'home' && me && (
-                <HomeScreen meta={meta} me={me} nextAction={{ text: nextAction.text, onClick: () => (nextAction.target === 'quiz' ? startQuiz() : go('list')) }}
+                <HomeScreen me={me} nextAction={{ text: nextAction.text, onClick: () => (nextAction.target === 'quiz' ? startQuiz() : go('list')) }}
                   onFeature={onFeature} onSeeResult={() => go('result')} setItems={(home) => { patchLocal({ home }); schedule('home', { home }) }} />
               )}
-              {screen === 'list' && me && <ListScreen rows={rows} skipped={skipped} onOpen={openIndustry} onDiagnose={startQuiz} />}
+              {screen === 'list' && me && <ListScreen list={list} skipped={skipped} onOpen={openIndustry} onDiagnose={startQuiz} />}
               {screen === 'detail' && selectedId && (
-                <DetailScreen industryId={selectedId} reloadKey={profileKey} axesLabel={axesLabel} skipped={skipped} onError={onError} />
+                <DetailScreen industryId={selectedId} reloadKey={profileKey} skipped={skipped} you={axes} points={rows ?? []} onError={onError} />
               )}
               {screen === 'settings' && me && <SettingsScreen me={me} meta={meta} onDelete={() => setModal('delete')} onRetake={startQuiz} />}
             </main>
@@ -819,7 +853,7 @@ export default function App() {
                   <div className="flex gap-2 lg:justify-end">{bottomAction}</div>
                 </div>
               )}
-              <p className="bg-navy-50 text-[11px] text-navy-500 text-center py-1 border-t border-navy-100">※業界の数字はEDINETからの集計（一部は準備中）。6軸の特徴は暫定値です</p>
+              <p className="bg-navy-50 text-[11px] text-navy-500 text-center py-1 border-t border-navy-100">出典: 金融庁 EDINET</p>
               {showNav && (
                 <nav className="lg:hidden bg-white border-t border-navy-100 grid grid-cols-3 pb-[env(safe-area-inset-bottom)]" aria-label="メインメニュー">
                   {navItems.map((n) => (

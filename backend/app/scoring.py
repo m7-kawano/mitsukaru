@@ -1,79 +1,88 @@
 """
-診断スコアと、業界との相性スコア。
+診断と、業界との相性。
 
-相性スコア（0〜100）＝ 価値観の近さ
-  6軸ごとに「あなたの希望」と「業界の特徴」の差を見る。
-  希望より業界が足りない分（不足）はそのまま減点、希望より強すぎる分（過剰）は半分だけ減点。
-  あなたが高く付けた軸ほど重く数える。
-※ 年収・利益率は業界内のばらつきが大きいため、相性スコアには使わない（参考情報として別に表示）。
+マッチングに使う軸は2つだけ：安定性・成長性（DBの industry_axes と同じ尺度 1.0〜5.0）。
+  - ユーザーの回答（1〜5）と業界のスコアの「距離」（ユークリッド距離）が近いほど相性が高い。
+  - 重み付け加算にはしない（「安定志向が低い＝不安定な業界が合う」ではないため）。
+  - 待遇（年収）は軸にしない（業界間の差が業界内のばらつきより小さく、順位に効かないため）。
+
+相性% = round(100 * (1 - 距離 / 5.657))   ※5.657 = sqrt(32) = 1〜5の2軸で取り得る最大距離。固定の分母。
+        6業界の中での相対値にはしない（必ず1位が100%になり、実際より強く見えてしまうため）。
+
+画面側で扱う3つの場合（README「UI側で3つ対処が必要」）
+  1. 同着      … 距離の差が TIE_EPS 以下の業界は順位を断言せず同着にする
+  2. 差が小さい … 真ん中（3・3）に答えた人は6業界が近い相性%になる。順位より軸の差を見るよう促す
+  3. 近い業界なし … 1位でも相性%が NO_MATCH_BELOW 未満なら「志向に近い業界が見つかりませんでした」
 """
 
-from statistics import pstdev
+import math
 from typing import Any
 
 from .catalog import Catalog, Industry
 from .schemas import AXIS_KEYS
 
-# ---------------------------------------------------------------- 診断
-def calc_axes(answers: list[int | None], catalog: Catalog) -> dict[str, int]:
-    """8問の回答（1〜5、未回答は3として扱う）から6軸のスコア（0〜100）を計算する。
-    重みが負の項目は逆向き（例：「安定」を強く望むほど「挑戦」は少し下がる）として扱う。"""
-    sums = {k: 0.0 for k in AXIS_KEYS}
-    wsums = {k: 0.0 for k in AXIS_KEYS}
-    for q, a in zip(catalog.meta["questions"], answers):
-        x = ((a if a is not None else 3) - 1) / 4  # 0..1
-        for axis, w in q["weights"].items():
-            if w >= 0:
-                sums[axis] += w * x
-                wsums[axis] += w
-            else:
-                sums[axis] += -w * (1 - x)
-                wsums[axis] += -w
-    return {k: round(100 * sums[k] / wsums[k]) for k in AXIS_KEYS}
+MAX_DISTANCE = math.sqrt(32)  # 5.657
+TIE_EPS = 0.05  # 距離の差がこれ以下なら同着（「2・5」でITコンサル1.41と通信1.43は0.02差）
+NO_MATCH_BELOW = 50  # 1位の相性%がこれ未満なら「近い業界なし」（「1・1」は最高でも39%）
+LOW_CONTRAST_SPREAD = 15  # 1位と最下位の相性%の差がこれ以下なら「差が小さい」（「3・3」は73〜85%）
+
+
+def calc_axes(answers: list[int | None]) -> dict[str, int]:
+    """質問の回答（1〜5、未回答は3）をそのまま2軸の希望にする。質問と軸は1対1。"""
+    return {k: (a if a is not None else 3) for k, a in zip(AXIS_KEYS, answers)}
+
+
+def distance(ind: Industry, axes: dict[str, int]) -> float:
+    return math.sqrt(sum((ind[k] - axes[k]) ** 2 for k in AXIS_KEYS))
+
+
+def affinity(dist: float) -> int:
+    return max(0, round(100 * (1 - dist / MAX_DISTANCE)))
 
 
 def clarity(answers: list[int | None]) -> dict[str, str]:
-    """回答の差が小さいと傾向ははっきり出ない。結果を過信させないための目安。"""
-    vals = [a for a in answers if a is not None]
-    if len(vals) >= 4 and pstdev(vals) < 0.6:
-        return {
-            "level": "low",
-            "message": "回答の差が小さいため、傾向ははっきり出ていません。気になる軸は「少し違う」から自分で調整できます。",
-        }
+    """真ん中ばかり答えると、業界の差が出にくい。結果を過信させないための目安。"""
+    if len(answers) == 2 and all(a == 3 for a in answers):
+        return {"level": "low", "message": "どちらも「どちらともいえない」なので、業界ごとの差が出にくくなります。気になる方を少し動かして見比べてみてください。"}
     return {"level": "clear", "message": ""}
 
 
-# ---------------------------------------------------------------- 相性
+def gap_text(ind: Industry, axes: dict[str, int], catalog: Catalog) -> list[dict[str, Any]]:
+    """軸ごとの「あなたの希望」と「業界のスコア」。どれだけ離れているかを見せる。"""
+    return [{
+        "axis": k, "label": catalog.axis_label(k), "you": axes[k], "industry": round(ind[k], 2),
+        "diff": round(ind[k] - axes[k], 2), "n": ind.get(f"{k}N"),
+    } for k in AXIS_KEYS]
+
+
 def match(ind: Industry, axes: dict[str, int], catalog: Catalog) -> dict[str, Any]:
-    t = ind["traits"]
-    rows = []
-    for k in AXIS_KEYS:
-        w = 0.4 + 0.6 * axes[k] / 100
-        short = max(0, axes[k] - t[k])
-        excess = max(0, t[k] - axes[k])
-        fit = 1 - (short + 0.5 * excess) / 100
-        rows.append({"axis": k, "label": catalog.axis_label(k), "you": axes[k], "industry": t[k], "weight": w, "fit": fit, "short": short})
-    score = sum(r["weight"] * r["fit"] for r in rows) / sum(r["weight"] for r in rows)
+    d = distance(ind, axes)
+    rows = gap_text(ind, axes, catalog)
+    close = [r["label"] for r in rows if abs(r["diff"]) <= 0.5]
+    far = sorted([r for r in rows if abs(r["diff"]) > 0.5], key=lambda r: -abs(r["diff"]))
+    if far:
+        r = far[0]
+        reason = f"{r['label']}が、あなたの希望より{'高め' if r['diff'] > 0 else '低め'}（希望{r['you']}／業界{r['industry']}）"
+        if close:
+            reason = f"{'・'.join(close)}はあなたの希望に近く、" + reason
+    else:
+        reason = "安定性・成長性のどちらも、あなたの希望に近い業界です"
+    return {"score": affinity(d), "distance": round(d, 3), "reason": reason, "axes": rows}
 
-    strengths = sorted([r for r in rows if r["you"] >= 55 and r["industry"] >= 55 and r["short"] < 20],
-                       key=lambda r: r["weight"] * min(r["you"], r["industry"]), reverse=True)[:2]
-    gaps = sorted([r for r in rows if r["short"] >= 20], key=lambda r: r["short"], reverse=True)[:2]
-    best = best_match_axis(ind, axes)
+
+def rank(industries: list[Industry], axes: dict[str, int], catalog: Catalog) -> dict[str, Any]:
+    """近い順に並べ、同着と「近い業界なし」「差が小さい」を判定する。"""
+    out = sorted(({"industry": i, "match": match(i, axes, catalog)} for i in industries), key=lambda r: r["match"]["distance"])
+    start = 0
+    for idx, r in enumerate(out):
+        if idx > 0 and r["match"]["distance"] - out[start]["match"]["distance"] > TIE_EPS:
+            start = idx
+        r["rank"] = start + 1
+    for r in out:
+        r["tie"] = sum(1 for x in out if x["rank"] == r["rank"]) > 1
+    scores = [r["match"]["score"] for r in out]
     return {
-        "score": round(score * 100),
-        "reason": f"{ind['reasons'][best]}が、あなたの{catalog.axis_label(best)}と合いそうです",
-        "bestAxis": best,
-        "axes": [{k: r[k] for k in ("axis", "label", "you", "industry")} for r in rows],
-        "strengths": [r["axis"] for r in strengths],
-        "gaps": [r["axis"] for r in gaps],
+        "rows": out,
+        "noMatch": bool(out) and scores[0] < NO_MATCH_BELOW,
+        "lowContrast": len(out) > 1 and scores[0] - scores[-1] <= LOW_CONTRAST_SPREAD,
     }
-
-
-def best_match_axis(ind: Industry, axes: dict[str, int]) -> str:
-    """あなたと業界の両方が高い軸（業界の説明フレーズがある軸の中から）"""
-    return max(ind["reasons"].keys(), key=lambda k: axes[k] * ind["traits"][k])
-
-
-def rank(industries: list[Industry], axes: dict[str, int], catalog: Catalog) -> list[dict[str, Any]]:
-    out = [{"industry": i, "match": match(i, axes, catalog)} for i in industries]
-    return sorted(out, key=lambda r: r["match"]["score"], reverse=True)

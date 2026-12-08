@@ -7,12 +7,15 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.catalog import Catalog  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.store import Store  # noqa: E402
 
 HEADERS = {"X-Mitsukaru-Client": "web"}
-STABLE = [5, 2, 4, 5, 2, 1, 4, 3]       # 安定・協調を重視
-CHALLENGE = [1, 5, 3, 2, 5, 5, 1, 4]    # 挑戦・自由・成果を重視
+STABLE = [5, 2]      # 安定5・成長2
+CHALLENGE = [2, 5]   # 安定2・成長5
+MIDDLE = [3, 3]
+LOW = [1, 1]
 
 
 @pytest.fixture
@@ -21,8 +24,14 @@ def store(tmp_path: Path) -> Store:
 
 
 @pytest.fixture
-def client(store: Store) -> TestClient:
-    with TestClient(create_app(store=store)) as c:
+def cat() -> Catalog:
+    """DBにつながない（概算値）。本物のDBの値は test_db_source.py で形だけ確かめる"""
+    return Catalog(use_db=False)
+
+
+@pytest.fixture
+def client(store: Store, cat: Catalog) -> TestClient:
+    with TestClient(create_app(store=store, cat=cat)) as c:
         yield c
 
 

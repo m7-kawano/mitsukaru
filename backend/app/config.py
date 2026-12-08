@@ -5,6 +5,16 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 BASE_DIR = Path(__file__).resolve().parent
+
+# .env を読む（backend/.env → リポジトリ直下の .env の順。すでに設定済みの環境変数は上書きしない）。
+# DATABASE_URL（Neonの接続文字列）はここに置く。.env は .gitignore 済みで、GitHubには上がらない。
+try:
+    from dotenv import load_dotenv
+
+    for _env in (BASE_DIR.parent / ".env", BASE_DIR.parent.parent / ".env"):
+        load_dotenv(_env, override=False)
+except ImportError:  # python-dotenv が無くても、環境変数で渡せば動く
+    pass
 DATA_DIR = BASE_DIR / "data"
 
 # ---- 保存（SQLite） ----

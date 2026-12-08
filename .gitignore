@@ -8,3 +8,7 @@ __pycache__/
 backend/var/
 backend/.env
 *.tsbuildinfo
+.env
+*.env
+!.env.example
+!backend/.env.example
