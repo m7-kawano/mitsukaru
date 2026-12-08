@@ -12,10 +12,11 @@ from app.main import create_app  # noqa: E402
 from app.store import Store  # noqa: E402
 
 HEADERS = {"X-Mitsukaru-Client": "web"}
-STABLE = [5, 2]      # 安定5・成長2
-CHALLENGE = [2, 5]   # 安定2・成長5
-MIDDLE = [3, 3]
-LOW = [1, 1]
+# 質問は8問（安定,成長,安定,成長,安定,成長,安定(逆),成長(逆)の順）
+STABLE = [5, 2, 5, 2, 5, 2, 1, 4]      # 安定5・成長2
+CHALLENGE = [2, 5, 2, 5, 2, 5, 4, 1]   # 安定2・成長5
+MIDDLE = [3] * 8
+LOW = [1, 1, 1, 1, 1, 1, 5, 5]         # 安定1・成長1
 
 
 @pytest.fixture

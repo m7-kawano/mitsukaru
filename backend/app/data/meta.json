@@ -1,5 +1,5 @@
 {
-  "_note": "診断のマスターデータ。DBの industry_axes と同じ2軸（安定性・成長性）だけを聞く。待遇（年収）は軸にしない。",
+  "_note": "診断のマスターデータ。DBの industry_axes と同じ2軸（安定性・成長性）だけを、各4問（うち1問は逆向き）で聞く。軸ごとに平均して1〜5にする。待遇（年収）は軸にしない。",
   "axes": [
     {
       "key": "stability",
@@ -13,8 +13,46 @@
     }
   ],
   "questions": [
-    "安定した環境で長く働きたい",
-    "成長できる環境で、早くから挑戦したい"
+    {
+      "text": "一度入った会社で、できるだけ長く働き続けたい",
+      "axis": "stability",
+      "reverse": false
+    },
+    {
+      "text": "できるだけ早い時期から、責任のある仕事を任されたい",
+      "axis": "growth",
+      "reverse": false
+    },
+    {
+      "text": "給料や仕事が安定していて、先の見通しが立つことが大事だ",
+      "axis": "stability",
+      "reverse": false
+    },
+    {
+      "text": "これから伸びていく業界・分野で働きたい",
+      "axis": "growth",
+      "reverse": false
+    },
+    {
+      "text": "景気が悪くなっても、会社がつぶれにくいことを重視したい",
+      "axis": "stability",
+      "reverse": false
+    },
+    {
+      "text": "新しい技術や仕組みを、自分から進んで学び続けたい",
+      "axis": "growth",
+      "reverse": false
+    },
+    {
+      "text": "会社の先行きが多少不安定でも、おもしろい仕事ができるならかまわない",
+      "axis": "stability",
+      "reverse": true
+    },
+    {
+      "text": "変化の少ない仕事を、自分のペースで続けるほうが好きだ",
+      "axis": "growth",
+      "reverse": true
+    }
   ],
   "scale": [
     "まったく当てはまらない",

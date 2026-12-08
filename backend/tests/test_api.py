@@ -13,11 +13,11 @@ def test_new_user_has_no_data(client: TestClient):
 
 
 def test_write_requires_client_header(client: TestClient):
-    assert client.put("/api/me/diagnosis", json={"answers": [3, 3]}).status_code == 403
+    assert client.put("/api/me/diagnosis", json={"answers": [3] * 8}).status_code == 403
 
 
 def test_session_cookie_is_anonymous_and_hashed(client: TestClient, store):
-    r = client.put("/api/me/diagnosis", json={"answers": [3, 3]}, headers=HEADERS)
+    r = client.put("/api/me/diagnosis", json={"answers": [3] * 8}, headers=HEADERS)
     assert "HttpOnly" in r.headers["set-cookie"]
     token = client.cookies.get(config.COOKIE_NAME)
     with sqlite3.connect(store.path) as db:
@@ -31,9 +31,11 @@ def test_data_survives_reload(client: TestClient):
     assert other.get("/api/me").json()["state"]["diagnosed"] is True
 
 
-def test_meta_has_two_questions_and_source(client: TestClient):
+def test_meta_has_eight_questions_and_source(client: TestClient):
     m = client.get("/api/meta").json()
-    assert len(m["questions"]) == 2 and [a["key"] for a in m["axes"]] == ["stability", "growth"]
+    qs = m["questions"]
+    assert len(qs) == 8 and sum(q["axis"] == "stability" for q in qs) == 4 and any(q["reverse"] for q in qs)
+    assert [a["key"] for a in m["axes"]] == ["stability", "growth"]
     assert m["source"] == "出典: 金融庁 EDINET"
 
 
@@ -84,7 +86,7 @@ def test_legacy_six_axis_state_is_reset(client: TestClient, store):
         db.execute("UPDATE users SET state = ? WHERE id = ?", (json.dumps(legacy), uid))
     client.cookies.set(config.COOKIE_NAME, token)
     me = client.get("/api/me").json()
-    assert me["state"]["diagnosed"] is False and me["state"]["answers"] == [None, None]
+    assert me["state"]["diagnosed"] is False and me["state"]["answers"] == [None] * 8
 
 
 def test_industries_require_diagnosis(client: TestClient):

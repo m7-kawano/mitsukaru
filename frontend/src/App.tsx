@@ -36,7 +36,7 @@ const SCREEN_TITLE: Record<Screen, string> = {
 }
 const HOME_FEATURES: Record<FeatureId, { label: string; desc: string; icon: ReactNode }> = {
   match: { label: '合う業界を見る', desc: '診断結果に近い順に6業界を一覧', icon: <Building2 size={22} strokeWidth={1.75} /> },
-  retake: { label: '診断をやり直す', desc: '2問・約10秒', icon: <RotateCcw size={22} strokeWidth={1.75} /> },
+  retake: { label: '診断をやり直す', desc: '8問・約1分', icon: <RotateCcw size={22} strokeWidth={1.75} /> },
 }
 const SOURCE = '出典: 金融庁 EDINET'
 
@@ -55,6 +55,7 @@ function SourceNote({ mode, className = '' }: { mode?: DataMode; className?: str
 function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
   return (
     <div className="flex-1 flex flex-col px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pt-16 lg:pt-20 bg-gradient-to-b from-blue-50/70 via-white to-white">
+      <div className="flex-1 flex flex-col w-full max-w-md mx-auto">
       <div className="flex-1 flex flex-col items-center justify-center text-center">
         <div className="size-16 rounded-2xl bg-navy-800 text-white flex items-center justify-center mb-6 shadow-lg shadow-navy-800/20"><Compass size={34} strokeWidth={1.75} /></div>
         <p className="text-sm font-bold text-blue-700 tracking-widest">MITSUKARU</p>
@@ -62,7 +63,7 @@ function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () =>
         <p className="text-xl font-bold text-navy-800 mt-4 leading-relaxed">自分に合う業界を、<br />根拠つきで。</p>
         <ul className="mt-8 sm:mt-10 space-y-3 text-left w-full max-w-xs">
           {([
-            [<SlidersHorizontal key="i" size={20} />, '2問の価値観診断（約10秒）'],
+            [<SlidersHorizontal key="i" size={20} />, '8問の価値観診断（約1分）'],
             [<Building2 key="i" size={20} />, 'IT・ゲーム・エンタメなど6つの業界から選べる'],
             [<ShieldCheck key="i" size={20} />, '金融庁 EDINETの公開データをもとに集計'],
           ] as [ReactNode, string][]).map(([icon, text], i) => (
@@ -73,11 +74,12 @@ function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () =>
           ))}
         </ul>
       </div>
-      <Btn onClick={onStart} className="w-full text-lg min-h-14 mt-8">10秒で診断をはじめる<ArrowRight size={20} /></Btn>
+      <Btn onClick={onStart} className="w-full text-lg min-h-14 mt-8">1分で診断をはじめる<ArrowRight size={20} /></Btn>
       <Btn variant="ghost" onClick={onSkip} className="w-full mt-1"><FastForward size={18} />診断をスキップして業界を見る</Btn>
       <p className="mt-2 text-xs text-navy-500 text-center flex items-center justify-center gap-1">
         <Lock size={12} />入力した内容はあなただけが見られます。いつでも削除できます
       </p>
+      </div>
     </div>
   )
 }
@@ -94,7 +96,7 @@ function QuizScreen(props: {
   const [flash, setFlash] = useState<number | null>(null)
 
   const choose = (v: number) => {
-    if (flash !== null) return // 連打で2問進まないように
+    if (flash !== null) return // 連打で2問分進まないように
     setFlash(v)
     setTimeout(() => { setFlash(null); onAnswer(index, v) }, 220)
   }
@@ -111,7 +113,7 @@ function QuizScreen(props: {
   })
 
   return (
-    <div className="flex-1 flex flex-col px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-4 lg:justify-center lg:py-12">
+    <div className="flex-1 flex flex-col w-full max-w-xl mx-auto px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-4 lg:justify-center lg:py-12">
       <div className="flex items-center gap-2">
         <button type="button" onClick={onBack} className="size-11 -ml-2 inline-flex items-center justify-center rounded-full hover:bg-navy-50" aria-label="戻る"><ChevronLeft size={24} /></button>
         <div className="flex-1 h-2 bg-navy-100 rounded-full overflow-hidden" role="progressbar" aria-label="診断の進み具合" aria-valuetext={isPrefs ? 'すべて回答済み' : `${index}/${total}問`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={isPrefs ? total : index}>
@@ -124,11 +126,11 @@ function QuizScreen(props: {
         <>
           <div className="pt-8 lg:pt-8">
             <p className="text-sm font-bold text-blue-700" aria-live="polite">質問 {step} / {total}</p>
-            <h2 className="mt-2 text-2xl font-bold leading-snug text-navy-900">{meta.questions[index]}</h2>
+            <h2 className="mt-2 text-2xl font-bold leading-snug text-navy-900">{meta.questions[index].text}</h2>
           </div>
           {/* スマホ：余白で回答ボタンを画面下部（親指の届く範囲）に押し下げる */}
           <div className="flex-1 min-h-8 lg:flex-none lg:min-h-0 lg:h-8" />
-          <div className="space-y-2.5" role="radiogroup" aria-label={meta.questions[index]}>
+          <div className="space-y-2.5" role="radiogroup" aria-label={meta.questions[index].text}>
             {meta.scale.map((label, i) => {
               const v = i + 1
               const selected = flash === v || (flash === null && answers[index] === v)
@@ -172,7 +174,7 @@ function QuizScreen(props: {
         </>
       ) : (
         <>
-          <h2 className="mt-6 text-2xl font-bold text-navy-900">2問すべてに答えました</h2>
+          <h2 className="mt-6 text-2xl font-bold text-navy-900">{total}問すべてに答えました</h2>
           <p className="mt-2 text-sm text-navy-600 leading-relaxed">あなたの「安定性」「成長性」の希望と、6つの業界の近さを計算します。</p>
         </>
       )}
@@ -207,7 +209,7 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
             {me.clarity.level === 'low' && (
               <p className="mt-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex gap-1.5"><Info size={16} className="shrink-0 mt-0.5" />{me.clarity.message}</p>
             )}
-            <p className="mt-2 text-xs text-navy-500">2つの質問への回答がそのまま目安になります。あなたを決めつけるものではありません。</p>
+            <p className="mt-2 text-xs text-navy-500">8つの質問への回答を、安定性・成長性ごとに平均した値が目安になります。あなたを決めつけるものではありません。</p>
           </Card>
 
           <div className="mt-5">
@@ -820,7 +822,7 @@ export default function App() {
   if (boot !== 'ready' || !meta) {
     return (
       <div className="min-h-dvh bg-slate-100">
-        <div className="mx-auto w-full max-w-[430px] sm:max-w-[600px] md:max-w-[720px] lg:max-w-[560px] min-h-dvh bg-white flex flex-col items-center justify-center px-6 text-center">
+        <div className="mx-auto w-full max-w-[430px] sm:max-w-[600px] md:max-w-[720px] lg:max-w-[1200px] min-h-dvh bg-white flex flex-col items-center justify-center px-6 text-center">
           <div className="size-14 rounded-2xl bg-navy-800 text-white flex items-center justify-center"><Compass size={30} strokeWidth={1.75} /></div>
           {boot === 'error' ? (
             <>
@@ -840,7 +842,7 @@ export default function App() {
     <TermContext.Provider value={setTerm}>
       <div className="min-h-dvh bg-slate-100 safe-x">
         <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); mainRef.current?.focus() }}>本文へ移動</a>
-        <div className={`mx-auto w-full min-h-dvh bg-white flex sm:shadow-xl sm:shadow-navy-900/5 ${showNav ? 'max-w-[430px] sm:max-w-[600px] md:max-w-[720px] lg:max-w-[1200px]' : 'max-w-[430px] sm:max-w-[600px] md:max-w-[720px] lg:max-w-[560px]'}`}>
+        <div className={`mx-auto w-full min-h-dvh bg-white flex sm:shadow-xl sm:shadow-navy-900/5 max-w-[430px] sm:max-w-[600px] md:max-w-[720px] lg:max-w-[1200px]`}>
           {showNav && <Sidebar items={navItems} onNav={go} />}
 
           <div className="flex-1 min-w-0 min-h-dvh flex flex-col">

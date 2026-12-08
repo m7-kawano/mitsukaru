@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 AxisKey = Literal["stability", "growth"]
 AXIS_KEYS: tuple[str, ...] = ("stability", "growth")
+N_QUESTIONS = 8  # 診断の質問数（安定性4・成長性4。data/meta.json の questions と同じ数）
 FeatureId = Literal["match", "retake"]
 
 
@@ -27,7 +28,7 @@ DEFAULT_HOME = [HomeItem(id=i, visible=True) for i in ("match", "retake")]
 class UserState(BaseModel):
     """1人分の保存データ（個人を特定する情報は持たない）"""
 
-    answers: list[Optional[int]] = Field(default_factory=lambda: [None] * 2)
+    answers: list[Optional[int]] = Field(default_factory=lambda: [None] * N_QUESTIONS)
     adjusted: Optional[Axes] = None
     feedback: Optional[Literal["fit", "adjust"]] = None
     diagnosed: bool = False  # 診断を終えた、またはスキップした
@@ -37,9 +38,9 @@ class UserState(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _legacy(cls, v: Any) -> Any:
-        """6軸・8問だった頃の保存データは、診断をやり直してもらう（スキップ済みの人はそのまま）"""
-        if isinstance(v, dict) and (len(v.get("answers") or []) not in (0, 2) or "challenge" in (v.get("adjusted") or {})):
-            v = {**v, "answers": [None, None], "adjusted": None, "feedback": None, "diagnosed": bool(v.get("skipped"))}
+        """質問数や軸が今と違う頃の保存データ（2問・6軸の版など）は、診断をやり直してもらう（スキップ済みの人はそのまま）"""
+        if isinstance(v, dict) and (len(v.get("answers") or []) not in (0, N_QUESTIONS) or "challenge" in (v.get("adjusted") or {})):
+            v = {**v, "answers": [None] * N_QUESTIONS, "adjusted": None, "feedback": None, "diagnosed": bool(v.get("skipped"))}
         return v
 
     @field_validator("home", mode="before")
@@ -54,7 +55,7 @@ class UserState(BaseModel):
 
 # ---- リクエスト ----
 class DiagnosisIn(BaseModel):
-    answers: list[int] = Field(min_length=2, max_length=2)
+    answers: list[int] = Field(min_length=N_QUESTIONS, max_length=N_QUESTIONS)
 
     @field_validator("answers")
     @classmethod

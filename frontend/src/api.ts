@@ -32,7 +32,8 @@ export interface Me {
 }
 export interface Meta {
   axes: { key: AxisKey; label: string; hint: string }[]
-  questions: string[]
+  /** 質問。axis＝どの軸の質問か／reverse＝逆向きの質問（当てはまるほど希望が低い） */
+  questions: { text: string; axis: AxisKey; reverse: boolean }[]
   scale: string[]
   source: string
   referenceNote: string

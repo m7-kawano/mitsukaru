@@ -10,9 +10,16 @@ def fake(**scores: tuple[float, float]) -> list[dict]:
     return [{"id": k, "name": k, "stability": s, "growth": g, "stabilityN": 10, "growthN": 10} for k, (s, g) in scores.items()]
 
 
-def test_axes_are_the_answers():
-    assert calc_axes([5, 2]) == {"stability": 5, "growth": 2}
-    assert calc_axes([None, 4]) == {"stability": 3, "growth": 4}
+def test_axes_average_per_axis_with_reverse_items():
+    assert calc_axes(STABLE) == {"stability": 5, "growth": 2}
+    assert calc_axes(CHALLENGE) == {"stability": 2, "growth": 5}
+    assert calc_axes(MIDDLE) == {"stability": 3, "growth": 3}
+    assert calc_axes(LOW) == {"stability": 1, "growth": 1}
+    # 逆向きの質問は 6 - 回答 で数える：安定4問が 5,5,5,5 → 5、うち逆向きだけ 5 と答えると (5+5+5+1)/4=4
+    assert calc_axes([5, 3, 5, 3, 5, 3, 5, 3])["stability"] == 4
+    # 未回答は数えず、全部未回答の軸は3
+    assert calc_axes([None] * 8) == {"stability": 3, "growth": 3}
+    assert calc_axes([5, None, 5, None, 5, None, 1, None]) == {"stability": 5, "growth": 3}
 
 
 def test_affinity_uses_fixed_denominator():
