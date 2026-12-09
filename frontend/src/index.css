@@ -91,11 +91,11 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
 @keyframes logo-ring { from { transform: scale(.7); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
 @keyframes logo-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes logo-char { from { transform: translateY(var(--dy)); opacity: 0; } to { transform: none; opacity: 1; } }
-.logo-a .logo-body, .logo-a .logo-text { animation: logo-focus .55s cubic-bezier(.22, 1, .36, 1) both; }
-.logo-a .logo-dot { animation: logo-dot-pop .25s ease-out .55s both; }
-.logo-b .logo-ring { animation: logo-ring .75s ease-out both; }
-.logo-b .logo-body, .logo-b .logo-text { animation: logo-fade .75s ease-out both; }
-.logo-c .logo-body { animation: logo-char .35s cubic-bezier(.22, 1, .36, 1) both; --dy: 6px; }
+.logo-a .logo-body, .logo-a .logo-text { animation: logo-focus .55s cubic-bezier(.22, 1, .36, 1) both; animation-delay: var(--logo-d, 0s); }
+.logo-a .logo-dot { animation: logo-dot-pop .25s ease-out .55s both; animation-delay: calc(var(--logo-d, 0s) + .55s); }
+.logo-b .logo-ring { animation: logo-ring .75s ease-out both; animation-delay: var(--logo-d, 0s); }
+.logo-b .logo-body, .logo-b .logo-text { animation: logo-fade .75s ease-out both; animation-delay: var(--logo-d, 0s); }
+.logo-c .logo-body { animation: logo-char .35s cubic-bezier(.22, 1, .36, 1) both; animation-delay: var(--logo-d, 0s); --dy: 6px; }
 .logo-c .logo-char { animation: logo-char .35s cubic-bezier(.22, 1, .36, 1) both; }
 .logo:is(:hover, :active) .logo-dot { animation: logo-dot-pop .25s ease-out; }
 @media (prefers-reduced-motion: reduce) { .logo *, .logo-ring { animation: none !important; } .logo-ring { display: none; } }

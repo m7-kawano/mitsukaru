@@ -9,6 +9,7 @@ import { motion, ms, QuizProgress, RevealOverlay } from './motion'
 import { ScoreGauge } from './insight'
 import { ValueMap, type MapPoint } from './charts'
 import { Skeleton } from './ui'
+import { playOpening } from './opening'
 import { getLogoVariant, MitsukaruLogo, setLogoVariant, type LogoVariant } from './logo'
 
 const KEY = 'mk_debug'
@@ -130,6 +131,7 @@ export function DebugPanel({ onClose, onScreenReplay, onToast }: { onClose: () =
                 <span className="ml-auto pr-2"><MitsukaruLogo variant={logoV} replay={logoRun} iconSize={22} textClass="text-lg" /></span>
               </div>
             </Row>
+            <Row label="ファーストビュー・オープニング演出" onPlay={() => playOpening({ force: true, debug: true })} />
             <Row label="診断後の発表演出" onPlay={() => setReveal((n) => n + 1)} />
             <Row label="進行バー" onPlay={playProgress}>
               <div className="flex items-center gap-2"><QuizProgress ratio={ratio} now={ratio * 8} total={8} valuetext={`${ratio * 100}%`} /><span className="w-12 text-right text-xs tabular-nums text-navy-600">{ratio * 100}%</span></div>

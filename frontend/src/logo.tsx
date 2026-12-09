@@ -5,6 +5,7 @@
  */
 import { useState } from 'react'
 import { Compass } from 'lucide-react'
+import { isOpeningActive } from './opening'
 
 export type LogoVariant = 'A' | 'B' | 'C'
 const KEY = 'mk_logo'
@@ -33,13 +34,15 @@ export function MitsukaruLogo({ once, variant, replay, layout = 'row', badge = f
     if (!once || played.has(once)) return false
     played.add(once); return true
   })
+  // 初回オープニングの再生中は、窓が開くころまで登場アニメを待たせる（幕の裏で終わってしまわないように）
+  const [startDelay] = useState(() => (isOpeningActive() ? '.45s' : '0s'))
   const v = variant ?? getLogoVariant()
   const run = first || (replay ?? 0) > 0
   const cls = run ? `logo-${v.toLowerCase()}` : ''
   const chars = 'ミツカル'.split('')
   const box = badge ? Math.round(iconSize * 1.9) : iconSize
   return (
-    <span key={replay ?? 0} className={`logo ${cls} inline-flex ${layout === 'stack' ? 'flex-col items-center gap-3' : 'items-center gap-1.5'} ${className}`} aria-label="ミツカル" role="img">
+    <span key={replay ?? 0} className={`logo ${cls} inline-flex ${layout === 'stack' ? 'flex-col items-center gap-3' : 'items-center gap-1.5'} ${className}`} aria-label="ミツカル" role="img" style={{ ['--logo-d' as string]: startDelay }}>
       <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: box, height: box }}>
         {v === 'B' && run && <span className="logo-ring absolute inset-0 rounded-full border-2 border-[#2eb4f0]" aria-hidden />}
         <span className={`logo-body inline-flex items-center justify-center rounded-full ${badge ? 'bg-blue-600 text-white' : 'text-blue-600'}`} style={{ width: box, height: box }}>
@@ -48,7 +51,7 @@ export function MitsukaruLogo({ once, variant, replay, layout = 'row', badge = f
         <span className="logo-dot absolute rounded-full bg-[#2eb4f0]" style={{ width: Math.max(6, iconSize * 0.28), height: Math.max(6, iconSize * 0.28), right: badge ? 2 : -2, top: badge ? 2 : -2 }} aria-hidden />
       </span>
       <span className={`logo-text whitespace-nowrap font-bold text-navy-800 ${textClass}`} aria-hidden>
-        {v === 'C' && run ? chars.map((c, i) => <span key={i} className="logo-char inline-block" style={{ animationDelay: `${i * 0.05}s`, ['--dy' as string]: i % 2 ? '6px' : '-6px' }}>{c}</span>) : 'ミツカル'}
+        {v === 'C' && run ? chars.map((c, i) => <span key={i} className="logo-char inline-block" style={{ animationDelay: `calc(var(--logo-d, 0s) + ${i * 0.05}s)`, ['--dy' as string]: i % 2 ? '6px' : '-6px' }}>{c}</span>) : 'ミツカル'}
       </span>
     </span>
   )
