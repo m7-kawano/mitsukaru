@@ -12,6 +12,7 @@
   - 利用者データの保存（store.py：匿名ID + SQLite、90日で自動削除）
 """
 
+import json
 import logging
 import time
 from contextlib import asynccontextmanager
@@ -21,7 +22,7 @@ from typing import Any, Optional
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from . import ask as ai, config
 from .catalog import Catalog, Industry, catalog as default_catalog
@@ -238,9 +239,8 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
             **cat.source(),
         }
 
-    @app.post("/api/industries/{industry_id}/ask")
-    def ask_industry(industry_id: str, body: AskIn, request: Request) -> dict[str, Any]:
-        """この業界のデータだけを根拠に質問へ答える（AI。使えないときはルールベース。どちらかを返す）"""
+    def prepare_ask(industry_id: str, body: AskIn, request: Request):
+        """質問の前処理（ログイン確認・回数制限・診断結果の用意）。AIへ渡すのはスコアだけ（名前などは送らない）"""
         ctx = require_diagnosed(request)
         i = get_industry(industry_id)
         q = ai.clean_question(body.question)
@@ -252,16 +252,43 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
             raise error(429, "too_many_asks", "質問が多すぎます。少し時間をおいてから、もう一度お試しください。")
         asks[ctx.uid] = recent + [now]
         me = None
-        if not ctx.state.skipped:  # 診断結果（スコアだけ。名前などは送らない）をAIに渡す
+        if not ctx.state.skipped:
             axes = axes_of(ctx.state)
             m = match(i, axes, cat)
             top = rank(cat.industries(), axes, cat)["rows"][0]
             me = {"stability": axes["stability"], "growth": axes["growth"], "score": m["score"], "reason": m["reason"],
                   "top": {"name": top["industry"]["name"], "score": top["match"]["score"]}}
+        return ctx, i, q, me, recent
+
+    @app.post("/api/industries/{industry_id}/ask")
+    def ask_industry(industry_id: str, body: AskIn, request: Request) -> dict[str, Any]:
+        """この業界のデータだけを根拠に質問へ答える（AI。使えないときはルールベース。どちらかを返す）"""
+        ctx, i, q, me, recent = prepare_ask(industry_id, body, request)
         r = ai.answer(i, q, [t.model_dump() for t in body.history], me)
         if r["fellBack"]:  # AIの失敗は利用回数に数えない
             asks[ctx.uid] = recent
         return {**r, "source": ai.SOURCE, "dataMode": cat.mode()}
+
+    @app.post("/api/industries/{industry_id}/ask/stream")
+    def ask_industry_stream(industry_id: str, body: AskIn, request: Request) -> StreamingResponse:
+        """同じ質問を、回答ができたところから順に送る（Server-Sent Events）。回数は開始時に数え、AIが失敗してルール回答になったときは戻す"""
+        ctx, i, q, me, recent = prepare_ask(industry_id, body, request)
+        history = [t.model_dump() for t in body.history]
+
+        def events():
+            try:
+                for ev in ai.stream_answer(i, q, history, me):
+                    if ev["type"] == "done":
+                        if ev.get("fellBack"):
+                            asks[ctx.uid] = recent
+                        ev = {**ev, "source": ai.SOURCE, "dataMode": cat.mode()}
+                    yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+            except GeneratorExit:
+                return
+
+        return StreamingResponse(events(), media_type="text/event-stream; charset=utf-8", headers={
+            "Cache-Control": "no-cache, no-transform", "Connection": "keep-alive", "X-Accel-Buffering": "no",
+        })
 
     return app
 

@@ -32,6 +32,10 @@ API_URL = "https://api.anthropic.com/v1/messages"
 DEFAULT_MODEL = "claude-sonnet-5-5"
 API_TIMEOUT = 10  # 秒。会場でつながらないときに待たせすぎない（失敗しやすいときだけ1回やり直す）
 RETRY_WAIT = 0.5
+STREAM_TIMEOUT = 20  # 秒。次のデータが届くまでの待ち時間（Web検索の間も含む）
+# Web検索（Claude側で実行されるサーバーツール）。MITSUKARU_WEB_SEARCH=0 で無効化。型は ANTHROPIC_WEB_SEARCH_TOOL で切り替え
+WEB_SEARCH_MAX_USES = 2
+MAX_CITATIONS = 5
 MAX_QUESTION = 200
 MAX_HISTORY = 6  # 直近のやりとり（質問と回答の合計）
 
@@ -48,6 +52,19 @@ STARTERS = {
 
 def api_key() -> Optional[str]:
     return os.environ.get("ANTHROPIC_API_KEY") or None
+
+
+def web_search_enabled() -> bool:
+    return os.environ.get("MITSUKARU_WEB_SEARCH", "1") != "0"
+
+
+def web_search_tool() -> dict[str, Any]:
+    return {
+        "type": os.environ.get("ANTHROPIC_WEB_SEARCH_TOOL", "web_search_20250305"),
+        "name": "web_search",
+        "max_uses": WEB_SEARCH_MAX_USES,
+        "user_location": {"type": "approximate", "country": "JP", "timezone": "Asia/Tokyo"},
+    }
 
 
 def mode() -> str:
@@ -159,6 +176,16 @@ def verify_numbers(answer: str, context: str, question: str = "") -> list[str]:
     body = answer.replace(SOURCE, "")
     bad = sorted(n for n in _nums(body, only_unit=True) if n not in allowed)
     return [f"{n:g}" for n in bad]
+
+
+SYSTEM_WEB = """
+
+Web検索について（web_search ツールが使えるとき）：
+- 財務の指標・推移・業界の規模など、【データ】にある数字で答えられる質問は、検索せず【データ】だけで答える。
+- 検索は、最新の業界の動き・直近のニュース・働き方の変化など、【データ】だけでは答えられない内容に限り、最大2回まで。
+- 検索で得た内容は「ネット上の情報では」と区別して書く。数字は、検索結果にあるものだけを使い、【データ】の数字と混ぜない。社風・口コミ・個別の会社の評判は、検索しても断定しない。
+- 検索結果にも根拠が見つからなければ、「分からない」と言う。
+- 答えの形は同じ（結論→根拠2〜3点）。断定を避ける。"""
 
 
 def _history_msgs(history: list[dict[str, str]]) -> list[dict[str, str]]:
@@ -324,3 +351,148 @@ def answer(ind: dict[str, Any], question: str, history: list[dict[str, str]], me
             log.warning("AIでの回答に失敗したので、ルールベースで答えます（%s）", e)
             return {"answer": rule_answer(ind, question), "mode": "rule", "model": None, "fellBack": True}
     return {"answer": rule_answer(ind, question), "mode": "rule", "model": None, "fellBack": False}
+
+
+# ---------------------------------------------------------------- ストリーミング（SSE）
+def _request_body(ind: dict[str, Any], question: str, history: list[dict[str, str]], me: Optional[dict[str, Any]], *, web: bool) -> tuple[dict[str, Any], str]:
+    context = build_context(ind, me)
+    msgs = _history_msgs(history)
+    if msgs and msgs[-1]["role"] == "user":
+        msgs.pop()
+    msgs.append({"role": "user", "content": question})
+    system = SYSTEM.format(context=context) + (SYSTEM_WEB if web else "")
+    body: dict[str, Any] = {
+        "model": os.environ.get("ANTHROPIC_MODEL", DEFAULT_MODEL),
+        "max_tokens": 2000,  # 考え中の分も含むので余裕をもたせる（途中で切れないように）
+        "system": system, "messages": msgs, "stream": True,
+    }
+    if web:
+        body["tools"] = [web_search_tool()]
+    return body, context
+
+
+def _open_stream(body: dict[str, Any]):
+    """Anthropic APIに接続して、レスポンス（SSEを1行ずつ読める）を返す。混雑・接続失敗は1回だけやり直す"""
+    key = api_key()
+    if not key:
+        raise RuntimeError("no key")
+    for attempt in (1, 2):
+        req = urllib.request.Request(API_URL, data=json.dumps(body).encode(), method="POST", headers={
+            "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01",
+        })
+        try:
+            return urllib.request.urlopen(req, timeout=STREAM_TIMEOUT)
+        except urllib.error.HTTPError as e:
+            if attempt == 1 and (e.code == 429 or e.code >= 500):
+                time.sleep(RETRY_WAIT)
+                continue
+            raise RuntimeError(f"Anthropic API {e.code}") from None
+        except Exception as e:
+            if attempt == 1:
+                time.sleep(RETRY_WAIT)
+                continue
+            raise RuntimeError(f"Anthropic API 接続失敗: {type(e).__name__}") from None
+    raise RuntimeError("unreachable")
+
+
+def _sse_events(resp):
+    """Anthropicのレスポンス（SSE）を、JSONのイベントとして1つずつ取り出す"""
+    for raw in resp:
+        line = raw.decode("utf-8", "replace").strip()
+        if line.startswith("data:"):
+            try:
+                yield json.loads(line[5:].strip())
+            except ValueError:
+                continue
+
+
+def stream_answer(ind: dict[str, Any], question: str, history: list[dict[str, str]], me: Optional[dict[str, Any]] = None):
+    """回答を、画面に逐次送るためのイベント（dict）として順に返す。
+      status(searching) / text / citation / replace（本文をルール回答に差し替え）/ done
+    キーなし・失敗・数字が合わないときは、ルールベースの答えを replace で送る。"""
+    question = clean_question(question)
+    model = os.environ.get("ANTHROPIC_MODEL", DEFAULT_MODEL)
+
+    def rule(fell: bool, unverified: bool = False):
+        yield {"type": "replace", "answer": rule_answer(ind, question)}
+        yield {"type": "done", "mode": "rule", "model": None, "fellBack": fell, "unverified": unverified, "webSearched": False}
+
+    if mode() != "ai":
+        yield from rule(False)
+        return
+    web = web_search_enabled()
+    resp = None
+    try:
+        body, context = _request_body(ind, question, history, me, web=web)
+        try:
+            resp = _open_stream(body)
+        except RuntimeError as e:
+            if web and "API 400" in str(e):  # 検索ツールが受け付けられなかったときは、検索なしでやり直す
+                log.warning("Web検索つきのリクエストが拒否されたので、検索なしでやり直します（%s）", e)
+                web = False
+                body, context = _request_body(ind, question, history, me, web=False)
+                resp = _open_stream(body)
+            else:
+                raise
+        parts: list[str] = []
+        cited: dict[str, str] = {}  # url -> title
+        cited_text: list[str] = []
+        kinds: dict[int, str] = {}
+        searched = False
+        started = False
+        for ev in _sse_events(resp):
+            t = ev.get("type")
+            if t == "content_block_start":
+                blk = ev.get("content_block") or {}
+                kinds[ev.get("index", -1)] = blk.get("type", "")
+                if blk.get("type") == "server_tool_use" and blk.get("name") == "web_search":
+                    searched = True
+                    yield {"type": "status", "status": "searching"}
+                elif blk.get("type") == "web_search_tool_result":
+                    c = blk.get("content")
+                    if isinstance(c, dict) and c.get("type") == "web_search_tool_result_error":
+                        log.warning("Web検索のエラー: %s（取得済みの情報で続けます）", c.get("error_code"))
+                    yield {"type": "status", "status": "searched"}
+            elif t == "content_block_delta":
+                d = ev.get("delta") or {}
+                if d.get("type") == "text_delta" and d.get("text"):
+                    parts.append(d["text"])
+                    started = True
+                    yield {"type": "text", "text": d["text"]}
+                elif d.get("type") == "citations_delta":
+                    c = d.get("citation") or {}
+                    url = c.get("url")
+                    if c.get("cited_text"):
+                        cited_text.append(c["cited_text"])
+                    if url and url not in cited and len(cited) < MAX_CITATIONS and url.startswith(("http://", "https://")):
+                        cited[url] = c.get("title") or url
+                        yield {"type": "citation", "citation": {"url": url, "title": cited[url]}}
+            elif t == "error":
+                raise RuntimeError(f"stream error: {(ev.get('error') or {}).get('type')}")
+            elif t == "message_stop":
+                break
+        text = "".join(parts).strip()
+        if not text:
+            raise RuntimeError("empty answer")
+        if SOURCE not in text:
+            tail = f"\n\n{SOURCE}"
+            text += tail
+            yield {"type": "text", "text": tail}
+        bad = verify_numbers(text, context + "\n" + "\n".join(cited_text) + "\n" + "\n".join(cited.values()), question)
+        if bad:
+            log.warning("AIの回答に、渡したデータ・引用にない数字がありました（%s）。ルールベースに差し替えます", bad)
+            yield from rule(True, True)
+            return
+        yield {"type": "done", "mode": "ai", "model": model, "fellBack": False, "numbersChecked": True,
+               "withDiagnosis": bool(me), "webSearched": searched, "citationCount": len(cited)}
+    except GeneratorExit:  # 画面が閉じられた・中断された
+        raise
+    except Exception as e:
+        log.warning("AIでの回答に失敗したので、ルールベースで答えます（%s）", e)
+        yield from rule(True)
+    finally:
+        if resp is not None:
+            try:
+                resp.close()
+            except Exception:
+                pass

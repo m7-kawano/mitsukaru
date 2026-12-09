@@ -175,3 +175,125 @@ def test_retry_once_on_overload_and_not_counted_when_failed(snap_client, monkeyp
     monkeypatch.setattr(ask.urllib.request, "urlopen", dead)
     monkeypatch.setattr(config, "ASK_PER_HOUR", 2)
     assert [ask_it(snap_client, "安定してる？").status_code for _ in range(4)] == [200, 200, 200, 200]
+
+
+# ---------------------------------------------------------------- ストリーミング（SSE）とWeb検索
+def sse(*events: dict) -> list[bytes]:
+    out: list[bytes] = []
+    for ev in events:
+        out.append(f"event: {ev['type']}\n".encode())
+        out.append(f"data: {json.dumps(ev, ensure_ascii=False)}\n".encode())
+        out.append(b"\n")
+    return out
+
+
+class FakeStream:
+    def __init__(self, lines: list[bytes]):
+        self.lines, self.closed = lines, False
+
+    def __iter__(self):
+        return iter(self.lines)
+
+    def close(self):
+        self.closed = True
+
+
+def delta(i: int, text: str) -> dict:
+    return {"type": "content_block_delta", "index": i, "delta": {"type": "text_delta", "text": text}}
+
+
+def stream_events(c: TestClient, q: str, industry: str = "game", **extra):
+    r = c.post(f"/api/industries/{industry}/ask/stream", json={"question": q, **extra}, headers=HEADERS)
+    evs = [json.loads(l[5:]) for l in r.text.splitlines() if l.startswith("data:")]
+    return r, evs
+
+
+def test_stream_rule_mode_without_key(snap_client):
+    diagnose(snap_client)
+    r, evs = stream_events(snap_client, "社風は？")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/event-stream")
+    assert r.headers["cache-control"] == "no-cache, no-transform" and r.headers["x-accel-buffering"] == "no"
+    assert [e["type"] for e in evs] == ["replace", "done"] and evs[-1]["mode"] == "rule" and evs[-1]["fellBack"] is False
+    assert "分かりません" in evs[0]["answer"]
+
+
+def test_stream_ai_with_web_search_and_citations(snap_client, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    seen = {}
+    cite = {"type": "web_search_result_location", "url": "https://example.com/a", "title": "記事A", "cited_text": "ゲーム市場は2024年に1.2兆円"}
+    lines = sse(
+        {"type": "message_start", "message": {}},
+        {"type": "content_block_start", "index": 0, "content_block": {"type": "server_tool_use", "name": "web_search", "id": "s1"}},
+        {"type": "content_block_start", "index": 1, "content_block": {"type": "web_search_tool_result", "content": []}},
+        {"type": "content_block_start", "index": 2, "content_block": {"type": "text", "text": ""}},
+        delta(2, "結論：最近は新作が増えています。\n"),
+        {"type": "content_block_delta", "index": 2, "delta": {"type": "citations_delta", "citation": cite}},
+        {"type": "content_block_delta", "index": 2, "delta": {"type": "citations_delta", "citation": cite}},  # 重複
+        delta(2, "・ネット上の情報では、市場は2024年に1.2兆円です。"),
+        {"type": "message_stop"},
+    )
+
+    def fake(req, timeout=0):
+        seen["body"] = json.loads(req.data)
+        return FakeStream(lines)
+
+    monkeypatch.setattr(ask.urllib.request, "urlopen", fake)
+    diagnose(snap_client)
+    r, evs = stream_events(snap_client, "最近のゲーム業界のニュースは？")
+    kinds = [e["type"] for e in evs]
+    assert kinds[0] == "status" and evs[0]["status"] == "searching" and "text" in kinds and kinds.count("citation") == 1
+    assert evs[-1]["type"] == "done" and evs[-1]["mode"] == "ai" and evs[-1]["webSearched"] is True
+    assert "".join(e["text"] for e in evs if e["type"] == "text").endswith("出典: 金融庁 EDINET")
+    b = seen["body"]
+    assert b["stream"] is True
+    tool = b["tools"][0]
+    assert tool["name"] == "web_search" and tool["type"] == "web_search_20250305" and tool["max_uses"] == 2
+    assert tool["user_location"] == {"type": "approximate", "country": "JP", "timezone": "Asia/Tokyo"}
+    assert "Web検索について" in b["system"]
+
+
+def test_stream_unverified_numbers_are_replaced(snap_client, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    lines = sse(delta(0, "結論：伸びています。\n・売上は年平均+99.9%です。"), {"type": "message_stop"})
+    monkeypatch.setattr(ask.urllib.request, "urlopen", lambda req, timeout=0: FakeStream(lines))
+    diagnose(snap_client)
+    _, evs = stream_events(snap_client, "伸びてる？")
+    assert [e["type"] for e in evs][-2:] == ["replace", "done"] and evs[-1]["unverified"] is True and evs[-1]["fellBack"] is True
+    assert "99.9" not in evs[-2]["answer"]
+
+
+def test_stream_retries_without_web_search_on_400(snap_client, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    bodies = []
+
+    def fake(req, timeout=0):
+        b = json.loads(req.data)
+        bodies.append(b)
+        if "tools" in b:
+            raise ask.urllib.error.HTTPError("u", 400, "bad tool", {}, None)
+        return FakeStream(sse(delta(0, "結論：はい。"), {"type": "message_stop"}))
+
+    monkeypatch.setattr(ask.urllib.request, "urlopen", fake)
+    diagnose(snap_client)
+    _, evs = stream_events(snap_client, "安定してる？")
+    assert len(bodies) == 2 and "tools" not in bodies[1] and evs[-1]["mode"] == "ai" and evs[-1]["webSearched"] is False
+
+
+def test_stream_search_error_continues_and_failure_not_counted(snap_client, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    err = {"type": "web_search_tool_result_error", "error_code": "max_uses_exceeded"}
+    lines = sse({"type": "content_block_start", "index": 0, "content_block": {"type": "web_search_tool_result", "content": err}},
+                delta(1, "結論：データの範囲では安定しています。"), {"type": "message_stop"})
+    monkeypatch.setattr(ask.urllib.request, "urlopen", lambda req, timeout=0: FakeStream(lines))
+    diagnose(snap_client)
+    _, evs = stream_events(snap_client, "安定してる？")
+    assert evs[-1]["mode"] == "ai"
+
+    def dead(req, timeout=0):
+        raise OSError("offline")
+
+    monkeypatch.setattr(ask.urllib.request, "urlopen", dead)
+    monkeypatch.setattr(ask, "RETRY_WAIT", 0)
+    monkeypatch.setattr(config, "ASK_PER_HOUR", 2)
+    outs = [stream_events(snap_client, "安定してる？")[0].status_code for _ in range(4)]
+    assert outs == [200, 200, 200, 200]

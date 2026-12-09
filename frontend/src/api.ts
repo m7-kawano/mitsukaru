@@ -112,6 +112,53 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T
 }
 
+/** 回答の途中経過（サーバーから Server-Sent Events で届く） */
+export type AskStreamEvent =
+  | { type: 'status'; status: 'searching' | 'searched' }
+  | { type: 'text'; text: string }
+  | { type: 'citation'; citation: { url: string; title: string } }
+  | { type: 'replace'; answer: string }
+  | ({ type: 'done' } & Omit<AskReply, 'answer'> & { webSearched?: boolean })
+
+/**
+ * 回答を、できたところから順に受け取る（fetch + ReadableStream）。signal で中断できる。
+ * 失敗したら ApiError を投げる（呼び出し側で通常の質問APIにやり直せる）。
+ */
+async function askStream(id: string, question: string, history: ChatTurn[], onEvent: (e: AskStreamEvent) => void, signal?: AbortSignal): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch(`/api/industries/${encodeURIComponent(id)}/ask/stream`, {
+      method: 'POST', credentials: 'same-origin', signal,
+      headers: { 'Content-Type': 'application/json', 'X-Mitsukaru-Client': 'web', Accept: 'text/event-stream' },
+      body: JSON.stringify({ question, history }),
+    })
+  } catch (e) {
+    if ((e as Error)?.name === 'AbortError') throw e
+    throw new ApiError(0, 'network', 'サーバーに接続できません。通信環境を確認して、もう一度お試しください。')
+  }
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => ({}))
+    const d = (data?.detail && typeof data.detail === 'object' ? data.detail : {}) as Record<string, unknown>
+    throw new ApiError(res.status, String(d.code ?? 'error'), String(d.message ?? 'エラーが発生しました。もう一度お試しください。'), d)
+  }
+  const reader = res.body.getReader()
+  const dec = new TextDecoder()
+  let buf = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buf += dec.decode(value, { stream: true })
+    let i: number
+    while ((i = buf.indexOf('\n\n')) >= 0) {
+      const chunk = buf.slice(0, i)
+      buf = buf.slice(i + 2)
+      const line = chunk.split('\n').find((l) => l.startsWith('data:'))
+      if (!line) continue
+      try { onEvent(JSON.parse(line.slice(5).trim()) as AskStreamEvent) } catch { /* 壊れた1件は読み飛ばす */ }
+    }
+  }
+}
+
 /** 読み込み表示が一瞬で消えてチラつかないよう、最低限の表示時間をとる */
 export async function withMinDelay<T>(p: Promise<T>, ms = 500): Promise<T> {
   const [r] = await Promise.all([p, new Promise((ok) => setTimeout(ok, ms))])
@@ -132,5 +179,6 @@ export const api = {
   /** 業界のデータだけを根拠にAIが答える（AIが使えないときはルールベース。どちらかが reply.mode に入る） */
   askIndustry: (id: string, question: string, history: ChatTurn[]) =>
     request<AskReply>('POST', `/industries/${encodeURIComponent(id)}/ask`, { question, history }),
+  askIndustryStream: askStream,
   getIndustry: (id: string) => request<IndustryDetail>('GET', `/industries/${encodeURIComponent(id)}`),
 }
