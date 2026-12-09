@@ -114,3 +114,64 @@ def test_ai_failure_falls_back_to_rule(snap_client, monkeypatch):
     diagnose(snap_client)
     j = ask_it(snap_client, "伸びてる？").json()
     assert j["mode"] == "rule" and j["fellBack"] is True and "出典: 金融庁 EDINET" in j["answer"]
+
+
+# ---------------------------------------------------------------- 診断の受け渡しと数字の照合
+def _capture(monkeypatch, text):
+    seen = {}
+
+    def fake(req, timeout=0):
+        seen["body"] = json.loads(req.data)
+        return FakeResp(text)
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setattr(ask.urllib.request, "urlopen", fake)
+    return seen
+
+
+def test_ai_receives_diagnosis_scores_only(snap_client, monkeypatch):
+    seen = _capture(monkeypatch, "結論：合っています。\n・安定性は希望に近いです。\n\n出典: 金融庁 EDINET")
+    diagnose(snap_client)
+    j = ask_it(snap_client, "私に向いてる？").json()
+    sysmsg = seen["body"]["system"]
+    assert "【ユーザーの診断" in sysmsg and "あなたの希望：安定性" in sysmsg and "この業界との相性：" in sysmsg
+    assert j["mode"] == "ai" and j["withDiagnosis"] is True
+
+
+def test_numbers_not_in_data_fall_back_to_rule(snap_client, monkeypatch):
+    _capture(monkeypatch, "結論：伸びています。\n・売上は年平均+99.9%で成長（12345社）\n\n出典: 金融庁 EDINET")
+    diagnose(snap_client)
+    j = ask_it(snap_client, "伸びてる？").json()
+    assert j["mode"] == "rule" and j["fellBack"] is True and j["unverified"] is True
+    assert "99.9" not in j["answer"]
+
+
+def test_numbers_in_data_pass(snap_client, monkeypatch):
+    _capture(monkeypatch, "結論：集計した37社の中央値では、利益率は6.6%です。\n\n出典: 金融庁 EDINET")
+    diagnose(snap_client)
+    j = ask_it(snap_client, "利益率は？").json()
+    assert j["mode"] == "ai" and j["numbersChecked"] is True
+
+
+def test_retry_once_on_overload_and_not_counted_when_failed(snap_client, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setattr(ask, "RETRY_WAIT", 0)
+    calls = {"n": 0}
+
+    def flaky(req, timeout=0):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise ask.urllib.error.HTTPError("u", 529, "overloaded", {}, None)
+        return FakeResp("結論：はい。\n\n出典: 金融庁 EDINET")
+
+    monkeypatch.setattr(ask.urllib.request, "urlopen", flaky)
+    diagnose(snap_client)
+    j = ask_it(snap_client, "安定してる？").json()
+    assert calls["n"] == 2 and j["mode"] == "ai"
+
+    def dead(req, timeout=0):
+        raise OSError("offline")
+
+    monkeypatch.setattr(ask.urllib.request, "urlopen", dead)
+    monkeypatch.setattr(config, "ASK_PER_HOUR", 2)
+    assert [ask_it(snap_client, "安定してる？").status_code for _ in range(4)] == [200, 200, 200, 200]

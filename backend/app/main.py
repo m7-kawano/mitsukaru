@@ -251,7 +251,16 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
         if len(recent) >= config.ASK_PER_HOUR:
             raise error(429, "too_many_asks", "質問が多すぎます。少し時間をおいてから、もう一度お試しください。")
         asks[ctx.uid] = recent + [now]
-        r = ai.answer(i, q, [t.model_dump() for t in body.history])
+        me = None
+        if not ctx.state.skipped:  # 診断結果（スコアだけ。名前などは送らない）をAIに渡す
+            axes = axes_of(ctx.state)
+            m = match(i, axes, cat)
+            top = rank(cat.industries(), axes, cat)["rows"][0]
+            me = {"stability": axes["stability"], "growth": axes["growth"], "score": m["score"], "reason": m["reason"],
+                  "top": {"name": top["industry"]["name"], "score": top["match"]["score"]}}
+        r = ai.answer(i, q, [t.model_dump() for t in body.history], me)
+        if r["fellBack"]:  # AIの失敗は利用回数に数えない
+            asks[ctx.uid] = recent
         return {**r, "source": ai.SOURCE, "dataMode": cat.mode()}
 
     return app
