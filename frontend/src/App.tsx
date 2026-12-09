@@ -115,18 +115,19 @@ function QuizScreen(props: {
   })
 
   return (
-    <div className="flex-1 flex flex-col w-full max-w-xl mx-auto px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-4 lg:justify-center lg:py-12">
+    <div className="flex-1 flex flex-col w-full max-w-xl mx-auto px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-4 lg:justify-start lg:pt-16 lg:pb-12">
       <div className="flex items-center gap-2">
         <button type="button" onClick={onBack} className="size-11 -ml-2 inline-flex items-center justify-center rounded-full hover:bg-navy-50" aria-label="戻る"><ChevronLeft size={24} /></button>
-        <div className="flex-1 h-2 bg-navy-100 rounded-full overflow-hidden" role="progressbar" aria-label="診断の進み具合" aria-valuetext={isPrefs ? 'すべて回答済み' : `${index}/${total}問`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={isPrefs ? total : index}>
-          <div className="h-full bg-blue-600 rounded-full transition-all duration-300" style={{ width: `${((isPrefs ? total : index) / total) * 100}%` }} />
+        <div className="flex-1 h-2 bg-navy-100 rounded-full overflow-hidden" role="progressbar" aria-label="診断の進み具合" aria-valuetext={isPrefs ? 'すべて回答済み' : `${step}/${total}問目`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={isPrefs ? total : step}>
+          <div className="h-full bg-blue-600 rounded-full transition-all duration-300" style={{ width: `${((isPrefs ? total : step) / total) * 100}%` }} />
         </div>
         <span className="text-sm font-bold text-navy-700 w-12 text-right tabular-nums">{isPrefs ? '最後' : `${step}/${total}`}</span>
       </div>
 
       {!isPrefs ? (
         <>
-          <div className="pt-8 lg:pt-8">
+          {/* 質問の行数が違っても回答ボタンの位置が動かないよう、PCでは3行ぶんの高さを確保して上から並べる */}
+          <div className="pt-8 lg:min-h-[10.5rem]">
             <p className="text-sm font-bold text-blue-700" aria-live="polite">質問 {step} / {total}</p>
             <h2 className="mt-2 text-2xl font-bold leading-snug text-navy-900">{meta.questions[index].text}</h2>
           </div>
@@ -163,8 +164,9 @@ function QuizScreen(props: {
             ) : <span />}
             <span className="hidden lg:inline text-xs text-navy-500">キーボードの 1〜5 でも回答できます</span>
           </div>
+          {index > 0 && <div className="mt-1 pt-2 border-t border-transparent min-h-[6.2rem]" aria-hidden />}{/* 1問目の追加リンクと同じ高さ。質問ごとに回答ボタンの位置が動かないように */}
           {index === 0 && (
-            <div className="mt-1 pt-2 border-t border-navy-100 flex flex-wrap gap-x-5">
+            <div className="mt-1 pt-2 border-t border-navy-100 flex flex-wrap gap-x-5 min-h-[6.2rem] content-start">
               <button type="button" onClick={props.onSkip} className="min-h-11 text-sm font-bold text-navy-600 inline-flex items-center gap-1.5 hover:underline">
                 <FastForward size={16} />診断をスキップして業界を見る
               </button>
