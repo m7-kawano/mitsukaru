@@ -13,20 +13,20 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  ArrowRight, Building2, CalendarClock, ChevronRight, Compass, Database, FastForward, House, Info, Lock, RefreshCw, RotateCcw, Settings,
-  ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Upload, WifiOff, X, ChevronLeft, ThumbsUp, TriangleAlert, Users, ChartNoAxesColumn,
+  ArrowRight, Building2, CalendarClock, ChevronRight, Compass, Database, FastForward, House, Info, RefreshCw, RotateCcw, Settings,
+  ShieldCheck, SlidersHorizontal, Trash2, WifiOff, X, ChevronLeft, ThumbsUp, TriangleAlert, Users, ChartNoAxesColumn,
 } from 'lucide-react'
 import {
   api, ApiError,
   type Axes, type AxisKey, type DataMode, type FeatureId, type HomeItem, type IndustryDetail as IndustryDetailData, type IndustryList, type Me, type Meta,
 } from './api'
 import {
-  AppHeader, Btn, Card, Chip, ErrorState, Sheet, Sidebar, Skeleton, Tag, TermContext, Term, GLOSSARY, type NavItem, type TermKey,
+  AppHeader, Btn, Card, Chip, ErrorState, Sheet, Sidebar, Skeleton, TermContext, Term, GLOSSARY, type NavItem, type TermKey,
 } from './ui'
-import { Check, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react'
+import { ChevronDown, } from 'lucide-react'
 import { fmtMetric, TrendChart, ValueMap } from './charts'
 import { AskAI } from './ask'
-import { buildInsight, fitMark, gapNote, industryTheme, INDUSTRY_ORDER, personType, ScoreGauge, topAnswers } from './insight'
+import { buildInsight, fitMark, industryTheme, INDUSTRY_ORDER, personType, ScoreGauge, topAnswers } from './insight'
 
 // =====================================================================
 // 定数
@@ -36,11 +36,16 @@ type Screen = 'welcome' | 'quiz' | 'result' | 'home' | 'list' | 'detail' | 'sett
 const SCREEN_TITLE: Record<Screen, string> = {
   welcome: '', quiz: '', result: '診断結果', home: 'ホーム', list: '合いそうな業界', detail: '業界紹介', settings: '設定',
 }
-const HOME_FEATURES: Record<FeatureId, { label: string; desc: string; icon: ReactNode }> = {
-  match: { label: '合う業界を見る', desc: '診断結果に近い順に6業界を一覧', icon: <Building2 size={22} strokeWidth={1.75} /> },
-  retake: { label: '診断をやり直す', desc: '8問・約1分', icon: <RotateCcw size={22} strokeWidth={1.75} /> },
-}
 const SOURCE = '出典: 金融庁 EDINET'
+/** 一覧カードの一言（EDINETの集計から言える特徴を短く） */
+const SHORT_FEATURE: Record<string, string> = {
+  it_consulting: '成長率・採用の伸びが6業界トップ',
+  it_web_saas: '伸びは速い。会社ごとの差が大きい',
+  it_infra: '利益率が6業界でいちばん高い',
+  it_sier: '業績のブレが小さく、バランス型',
+  entertainment: '財務が安定。少人数で大きな売上',
+  game: '財務の体力は最高。ただし波が激しい',
+}
 
 /** 出典の表示（データを出す画面すべてに入れる）。DBにつながっていないときは、その旨も出す */
 function SourceNote({ mode, className = '' }: { mode?: DataMode; className?: string }) {
@@ -56,31 +61,16 @@ function SourceNote({ mode, className = '' }: { mode?: DataMode; className?: str
 // ---- はじめの画面 -------------------------------------------------------
 function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
   return (
-    <div className="flex-1 flex flex-col px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pt-16 lg:pt-20 ">
+    <div className="flex-1 flex flex-col px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pt-16 lg:pt-20">
       <div className="flex-1 flex flex-col w-full max-w-md mx-auto">
-      <div className="flex-1 flex flex-col items-center justify-center text-center">
-        <div className="size-16 rounded-full bg-blue-600 text-white flex items-center justify-center mb-6"><Compass size={34} strokeWidth={1.75} /></div>
-        <p className="text-sm font-bold text-blue-700 tracking-widest">MITSUKARU</p>
-        <h1 className="text-4xl font-bold text-navy-900 mt-1">ミツカル</h1>
-        <p className="text-xl font-bold text-navy-800 mt-4 leading-relaxed">自分に合う業界を、<br />根拠つきで。</p>
-        <ul className="mt-8 sm:mt-10 space-y-3 text-left w-full max-w-xs">
-          {([
-            [<SlidersHorizontal key="i" size={20} />, '8問の価値観診断（約1分）'],
-            [<Building2 key="i" size={20} />, 'IT・ゲーム・エンタメなど6つの業界から選べる'],
-            [<ShieldCheck key="i" size={20} />, '金融庁 EDINETの公開データをもとに集計'],
-          ] as [ReactNode, string][]).map(([icon, text], i) => (
-            <li key={i} className="flex items-center gap-3 text-navy-700">
-              <span className="size-9 rounded-full border border-navy-200 bg-white text-navy-700 flex items-center justify-center shrink-0">{icon}</span>
-              <span className="font-bold">{text}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <Btn onClick={onStart} className="w-full text-lg min-h-14 mt-8">1分で診断をはじめる<ArrowRight size={20} /></Btn>
-      <Btn variant="ghost" onClick={onSkip} className="w-full mt-1"><FastForward size={18} />診断をスキップして業界を見る</Btn>
-      <p className="mt-2 text-xs text-navy-500 text-center flex items-center justify-center gap-1">
-        <Lock size={12} />入力した内容はあなただけが見られます。いつでも削除できます
-      </p>
+        <div className="flex-1 flex flex-col items-center justify-center text-center">
+          <div className="size-16 rounded-full bg-blue-600 text-white flex items-center justify-center mb-6"><Compass size={34} strokeWidth={1.75} /></div>
+          <h1 className="text-4xl font-bold text-navy-900">ミツカル</h1>
+          <p className="text-xl font-bold text-navy-800 mt-4 leading-relaxed">合う業界、数字で見つける。</p>
+        </div>
+        <Btn onClick={onStart} className="w-full text-lg min-h-14 mt-8">診断する<ArrowRight size={20} /></Btn>
+        <p className="mt-2 text-xs text-navy-500 text-center">8問・約1分</p>
+        <Btn variant="ghost" onClick={onSkip} className="w-full mt-1">一覧から見る</Btn>
       </div>
     </div>
   )
@@ -125,15 +115,14 @@ function QuizScreen(props: {
         <div className="flex-1 h-2 bg-navy-100 rounded-full overflow-hidden" role="progressbar" aria-label="診断の進み具合" aria-valuetext={isPrefs ? 'すべて回答済み' : `${step}/${total}問目`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={isPrefs || props.submitting ? total : index}>
           <div className="h-full bg-gradient-to-r from-blue-600 to-sky-500 rounded-full transition-all duration-300" style={{ width: `${((isPrefs || props.submitting ? total : Math.min(index, total)) / total) * 100}%` }} />
         </div>
-        <span className="text-sm font-bold text-navy-700 w-12 text-right tabular-nums">{isPrefs ? '最後' : `${step}/${total}`}</span>
+        <span className="text-sm font-bold text-navy-700 w-12 text-right tabular-nums">{isPrefs ? '最後' : `${step} / ${total}`}</span>
       </div>
 
       {!isPrefs ? (
         <>
           {/* 質問の行数が違っても回答ボタンの位置が動かないよう、PCでは3行ぶんの高さを確保して上から並べる */}
           <div className="pt-8 lg:min-h-[11.5rem]">
-            <p className="text-sm font-bold text-blue-700" aria-live="polite">質問 {step} / {total}</p>
-            <h2 className="mt-2 text-2xl lg:text-3xl font-bold leading-snug text-navy-900">{meta.questions[index].text}</h2>
+            <h2 className="text-2xl lg:text-3xl font-bold leading-snug text-navy-900">{meta.questions[index].text}</h2>
           </div>
           {/* スマホ：余白で回答ボタンを画面下部（親指の届く範囲）に押し下げる */}
           <div className="flex-1 min-h-8 lg:flex-none lg:min-h-0 lg:h-6" />
@@ -164,29 +153,24 @@ function QuizScreen(props: {
           <div className="mt-2 flex items-center justify-between min-h-11">
             {index > 0 ? (
               <button type="button" onClick={onBack} className="min-h-11 -ml-1 px-1 text-sm font-bold text-navy-600 inline-flex items-center hover:text-navy-900">
-                <ChevronLeft size={18} />前の質問に戻る
+                <ChevronLeft size={18} />戻る
               </button>
             ) : <span />}
-            <span className="hidden lg:inline text-xs text-navy-500">キーボードの 1〜5 でも回答できます</span>
           </div>
           {index > 0 && <div className="mt-1 pt-2 border-t border-transparent min-h-[6.2rem]" aria-hidden />}{/* 1問目の追加リンクと同じ高さ。質問ごとに回答ボタンの位置が動かないように */}
           {index === 0 && (
             <div className="mt-1 pt-2 border-t border-navy-100 flex flex-wrap gap-x-5 min-h-[6.2rem] content-start">
               <button type="button" onClick={props.onSkip} className="min-h-11 text-sm font-bold text-navy-600 inline-flex items-center gap-1.5 hover:underline">
-                <FastForward size={16} />診断をスキップして業界を見る
-              </button>
-              <button type="button" onClick={props.onImport} className="min-h-11 text-sm font-bold text-blue-700 inline-flex items-center gap-1.5 hover:underline">
-                <Upload size={16} />適性検査の結果を取り込む
+                <FastForward size={16} />診断をスキップ
               </button>
             </div>
           )}
         </>
       ) : (
         <>
-          <h2 className="mt-6 lg:mt-24 text-2xl lg:text-4xl lg:text-center font-bold text-navy-900">{total}問すべてに答えました</h2>
-          <p className="mt-2 text-sm lg:text-base lg:text-center text-navy-600 leading-relaxed">あなたの「安定性」「成長性」の希望と、6つの業界の近さを計算します。</p>
+          <h2 className="mt-6 lg:mt-24 text-2xl lg:text-4xl lg:text-center font-bold text-navy-900">結果をまとめています</h2>
           {/* PCでは、質問と同じ中央の列にボタンを置く（スマホは画面下の固定ボタン） */}
-          <Btn className="hidden lg:inline-flex mt-8 lg:mt-10 self-center px-12 text-lg min-h-14" disabled={props.submitting} onClick={props.onFinish}>{props.submitting ? '保存しています…' : '診断結果を見る'}<ArrowRight size={20} /></Btn>
+          <Btn className="hidden lg:inline-flex mt-8 lg:mt-10 self-center px-12 text-lg min-h-14" disabled={props.submitting} onClick={props.onFinish}>{props.submitting ? '保存しています…' : '結果を見る'}<ArrowRight size={20} /></Btn>
         </>
       )}
     </div>
@@ -194,8 +178,8 @@ function QuizScreen(props: {
 }
 
 // ---- 診断結果 -----------------------------------------------------------
-function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, onReset }: {
-  meta: Meta; me: Me; axes: Axes; rows: IndustryList | null; mode: DataMode
+function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, onReset, onOpen }: {
+  meta: Meta; me: Me; axes: Axes; rows: IndustryList | null; mode: DataMode; onOpen: (id: string) => void
   onFit: () => void; onAdjust: () => void; onSlide: (a: Axes) => void; onReset: () => void
 }) {
   const label = (k: AxisKey) => meta.axes.find((a) => a.key === k)!.label
@@ -204,17 +188,7 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
   const type = personType(axes)
   const effects = topAnswers(meta, me.state.answers)
 
-  // いちばん近い業界の詳細を読み込み、「あなたの答え→この業界」の説明を作る（数字の計算はサーバーの値をそのまま使う）
   const top = rows && !rows.noMatch ? rows.items[0] : undefined
-  const [topDetail, setTopDetail] = useState<IndustryDetailData | null>(null)
-  useEffect(() => {
-    if (!top) return
-    let alive = true
-    api.getIndustry(top.id).then((x) => { if (alive) setTopDetail(x) }).catch(() => undefined)
-    return () => { alive = false }
-  }, [top?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const insight = top && topDetail && topDetail.id === top.id ? buildInsight(topDetail, axes) : null
-  const topTheme = top ? industryTheme(top.id) : null
   const [reveal, setReveal] = useState(() => revealPending && !!top)
   const [phase, setPhase] = useState(0)
   useEffect(() => {
@@ -231,28 +205,24 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
         <button type="button" onClick={() => setReveal(false)} aria-label="結果を見る" className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#f5f8fc] px-6 text-center">
           {phase === 0 ? (
             <div key="p0" className="anim-fade">
-              <p className="text-sm font-bold text-navy-500 tracking-widest">YOUR TYPE</p>
+              <p className="text-sm font-bold text-navy-500">あなたのタイプ</p>
               <p className="mt-3 text-3xl lg:text-5xl font-bold text-navy-900 leading-snug">{type.name}</p>
             </div>
           ) : (
             <div key="p1" className="anim-fade">
-              <p className="text-sm font-bold text-navy-500 tracking-widest">BEST MATCH</p>
+              <p className="text-sm font-bold text-navy-500">いちばん近い業界</p>
               <p className="mt-3 text-4xl lg:text-6xl font-bold text-navy-900">{top.name}</p>
               <p className="mt-3 text-5xl lg:text-6xl font-bold tabular-nums text-blue-600">{top.score}<span className="text-2xl text-navy-500">%</span></p>
             </div>
           )}
-          <p className="absolute bottom-10 text-xs text-navy-400">タップでスキップ</p>
         </button>
       )}
-      <p className="text-sm font-bold text-blue-700">診断結果</p>
-      <Card className="mt-2 p-5 lg:p-7">
-        <p className="text-xs font-bold text-navy-500 tracking-widest">YOUR TYPE</p>
-        <h2 className="mt-1 text-3xl lg:text-4xl font-bold text-navy-900 leading-tight">{type.name}</h2>
+      <Card className="p-5 lg:p-7">
+        <h2 className="text-3xl lg:text-4xl font-bold text-navy-900 leading-tight">{type.name}</h2>
         <p className="mt-2 text-navy-700 leading-relaxed">{type.comment}</p>
         {effects.length > 0 && (
           <div className="mt-3">
-            <p className="text-xs font-bold text-navy-500">この結果に強く効いた回答</p>
-            <ul className="mt-1.5 flex flex-wrap gap-1.5">
+            <ul className="flex flex-wrap gap-1.5">
               {effects.map((e) => (
                 <li key={e.label} className="text-sm font-medium text-blue-700 bg-blue-50 rounded-full px-3 py-1">{e.label}：<b>{e.value}</b></li>
               ))}
@@ -263,47 +233,41 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
       <div className="mt-4 lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
         <div className="max-w-md mx-auto w-full">
           {rows ? <ValueMap points={rows.items} you={axes} activeId={rows.noMatch ? undefined : rows.items[0]?.id} /> : <div className="h-64"><Skeleton lines={6} /></div>}
-          <p className="text-xs text-navy-500 text-center">「私」に近い業界ほど、相性が高くなります。</p>
           <SourceNote mode={mode} className="text-center" />
         </div>
         <div>
-          <Card className="p-4">
-            <p className="leading-relaxed text-navy-800">
-              あなたは<b>{label('stability')}が{level(axes.stability)}（{axes.stability}）</b>、<b>{label('growth')}が{level(axes.growth)}（{axes.growth}）</b>の希望です。
-            </p>
-            {me.clarity.level === 'low' && (
-              <p className="mt-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex gap-1.5"><Info size={16} className="shrink-0 mt-0.5" />{me.clarity.message}</p>
-            )}
-            <p className="mt-2 text-xs text-navy-500">8つの質問への回答を、安定性・成長性ごとに平均した値が目安になります。あなたを決めつけるものではありません。</p>
-          </Card>
+          <p className="text-navy-800">
+            {label('stability')} <b>{axes.stability}</b>（{level(axes.stability)}）・{label('growth')} <b>{axes.growth}</b>（{level(axes.growth)}）
+          </p>
+          {me.clarity.level === 'low' && (
+            <p className="mt-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex gap-1.5"><Info size={16} className="shrink-0 mt-0.5" />{me.clarity.message}</p>
+          )}
 
-          {top && insight && topTheme && (
-            <Card className="mt-4 p-5">
-              <p className="text-xs font-bold text-navy-500">あなたの答え → いちばん近い業界</p>
-              <p className="mt-1 text-lg font-bold text-navy-900 flex items-center gap-2">
-                <span className="size-2.5 rounded-full shrink-0" style={{ background: topTheme.color }} aria-hidden />
-                {top.name}
-              </p>
-              <p className="mt-2 text-navy-800 leading-relaxed">{insight.lead}</p>
-              {insight.facts.length > 0 && (
-                <ul className="mt-2 space-y-1 text-sm text-navy-700">
-                  {insight.facts.map((f) => <li key={f} className="flex gap-2"><span className="mt-2.5 size-1 rounded-full bg-navy-500 shrink-0" aria-hidden />{f}</li>)}
-                </ul>
-              )}
-            </Card>
+          {rows && !rows.noMatch && (
+            <ul className="mt-4 divide-y divide-navy-100 rounded-2xl bg-white border border-navy-100" aria-label="相性の高い業界">
+              {rows.items.slice(0, 3).map((x) => (
+                <li key={x.id}>
+                  <button type="button" onClick={() => onOpen(x.id)} className="w-full min-h-14 px-4 flex items-center gap-3 text-left hover:bg-navy-50">
+                    <span className="size-2 rounded-full shrink-0" style={{ background: industryTheme(x.id).color }} aria-hidden />
+                    <span className="flex-1 font-bold text-navy-900">{x.name}</span>
+                    {x.score !== null && <span className="text-xl font-bold tabular-nums text-blue-600">{x.score}<span className="text-xs text-navy-500">%</span></span>}
+                    <ChevronRight size={18} className="text-navy-400" />
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
 
           <div className="mt-5">
-            <p className="font-bold text-navy-900">この結果はしっくりきますか？<span className="block text-xs font-normal text-navy-500">答えなくても、下のボタンで次へ進めます</span></p>
+            <p className="font-bold text-navy-900">しっくりきますか？</p>
             <div className="grid grid-cols-2 gap-2 mt-2">
               <Btn variant={feedback === 'fit' ? 'primary' : 'secondary'} ariaPressed={feedback === 'fit'} onClick={onFit}>しっくりくる</Btn>
               <Btn variant={feedback === 'adjust' ? 'primary' : 'secondary'} ariaPressed={feedback === 'adjust'} onClick={onAdjust}>少し違う</Btn>
             </div>
-            {feedback === 'fit' && <p className="mt-3 text-sm text-navy-700">ありがとうございます。この結果をもとに、合いそうな業界を探します。</p>}
             {feedback === 'adjust' && (
               <Card className="mt-3 p-4">
                 <div className="flex items-center justify-between">
-                  <p className="font-bold text-navy-800 flex items-center gap-1.5"><SlidersHorizontal size={18} />自分で調整する</p>
+                  <p className="font-bold text-navy-800 flex items-center gap-1.5"><SlidersHorizontal size={18} />調整する</p>
                   <button type="button" className="min-h-11 px-2 text-sm font-bold text-blue-700" onClick={onReset}>元に戻す</button>
                 </div>
                 <div className="mt-2 space-y-2">
@@ -315,8 +279,7 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
                     </label>
                   ))}
                 </div>
-                <p className="text-xs text-navy-600 mb-1">重視したい軸は右へ、そうでない軸は左へ動かします（1＝あまり重視しない／5＝とても重視する）。</p>
-                <p className="text-xs text-navy-500">調整した結果は自動で保存され、相性スコアに反映されます。</p>
+                <p className="text-xs text-navy-500">1＝重視しない／5＝重視する</p>
               </Card>
             )}
           </div>
@@ -359,7 +322,7 @@ function CompareTop3({ items, axes, onOpen }: { items: IndustryList['items']; ax
     <Card className="mx-5 lg:mx-0 mt-3 p-4">
       <h3 className="font-bold text-navy-900">上位3業界を並べて比べる</h3>
       {close && (
-        <p className="mt-1 text-sm text-navy-800 leading-relaxed">上位3業界は相性の差が小さく（{items[0].score}〜{items[2].score}%）、相性だけでは決めにくい状態です。違いは、下の数字で見てください。</p>
+        <p className="mt-1 text-sm text-navy-800 leading-relaxed">相性の差は小さめ（{items[0].score}〜{items[2].score}%）。違いは数字で見る。</p>
       )}
       <div className="mt-3 overflow-x-auto">
         <table className="w-full min-w-[20rem] text-sm border-separate border-spacing-0">
@@ -416,20 +379,16 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
     if (sort === 'growth') return a.sort((x, y) => y.growth - x.growth)
     return a
   }, [list, sort])
-  const showFit = !!axes && !skipped
   return (
     <div className="pt-4 pb-6 lg:px-6 lg:pt-6">
       <div className="px-5 lg:px-0">
         <h2 className="text-xl font-bold text-navy-900 lg:sr-only">合いそうな業界</h2>
-        <p className="text-sm text-navy-600 mt-1 lg:mt-0">
-          {skipped ? 'EDINETのデータから集計した6業界です。診断すると、あなたに近い順に並びます。' : 'あなたの希望（安定性・成長性）に近い順に、6業界を並べています。'}
-        </p>
-        <SourceNote mode={list?.dataMode} className="mt-1" />
+        <SourceNote mode={list?.dataMode} />
       </div>
       {skipped && (
         <div className="mx-5 lg:mx-0 mt-3 rounded-2xl bg-white border border-[#dfe8f2] p-4 flex flex-col min-[400px]:flex-row min-[400px]:items-center gap-3">
-          <p className="flex-1 text-sm text-navy-800">診断をスキップしているため、相性スコアは表示していません。</p>
-          <Btn onClick={onDiagnose} className="shrink-0">診断する（約1分）</Btn>
+          <p className="flex-1 text-sm text-navy-800">相性は、診断すると表示されます。</p>
+          <Btn onClick={onDiagnose} className="shrink-0">診断する</Btn>
         </div>
       )}
       {list?.noMatch && !skipped && (
@@ -441,7 +400,7 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
       )}
       {list?.lowContrast && !list.noMatch && !skipped && (
         <p className="mx-5 lg:mx-0 mt-3 text-sm text-navy-700 bg-navy-50 rounded-xl px-3 py-2 flex gap-1.5">
-          <Info size={16} className="shrink-0 mt-0.5" />6業界の相性が近い値になっています。順位よりも、各業界の「あなたとの差」を見て選んでください。
+          <Info size={16} className="shrink-0 mt-0.5" />6業界の相性は近い値です。下の表で違いを見てください。
         </p>
       )}
 
@@ -449,10 +408,9 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
       {/* 並び替え：ワンタップで切り替え */}
       <div className="mt-3 px-5 lg:px-0 flex gap-2 overflow-x-auto no-scrollbar py-0.5" role="group" aria-label="並び替え">
         <Chip active={sort === 'match' && !skipped} onClick={() => (skipped ? onDiagnose() : setSort('match'))}>相性順</Chip>
-        <Chip active={sort === 'stability'} onClick={() => setSort('stability')}>安定性が高い順</Chip>
-        <Chip active={sort === 'growth'} onClick={() => setSort('growth')}>成長性が高い順</Chip>
+        <Chip active={sort === 'stability'} onClick={() => setSort('stability')}>安定性</Chip>
+        <Chip active={sort === 'growth'} onClick={() => setSort('growth')}>成長性</Chip>
       </div>
-      {showFit && <p className="mt-2 px-5 lg:px-0 text-xs text-navy-500">◎ あなたの希望に近い　○ やや近い　△ 離れている</p>}
 
       {failed && rows === null ? <ErrorState onRetry={onRetry} /> : (
       <ul className="mt-3 px-5 lg:px-0 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-4" aria-busy={rows === null} aria-label="業界の一覧">
@@ -468,9 +426,7 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-bold text-navy-500 flex items-center gap-2 flex-wrap">
                     <span className="size-2 rounded-full" style={{ background: th.color }} aria-hidden />
-                    {best ? <span className="tracking-widest text-white bg-blue-600 rounded px-1.5 py-0.5 text-[10px]">{r.tie ? '同着1位' : 'BEST MATCH'}</span>
-                      : r.rank !== null && !list?.noMatch ? <span>{r.tie ? `同着${r.rank}位` : `${r.rank}位`}</span> : null}
-                    {r.companyCount !== null && <span className="font-normal">{r.companyCount}社を集計</span>}
+                    {r.rank !== null && !list?.noMatch ? <span className={best ? 'text-blue-700' : ''}>{r.tie ? `同着${r.rank}位` : `${r.rank}位`}</span> : null}
                   </p>
                   <h3 className="mt-1 text-xl font-bold text-navy-900 leading-snug">
                     <button type="button" onClick={() => onOpen(r.id)} className="text-left after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none">{r.name}</button>
@@ -480,15 +436,11 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
                   <p className="shrink-0 text-right text-4xl font-bold tabular-nums leading-none text-navy-900">{r.score}<span className="text-base text-navy-500 font-medium">%</span></p>
                 )}
               </div>
-              <p className="mt-3 text-[15px] text-navy-800 leading-relaxed">{r.feature}</p>
+              <p className="mt-3 text-[15px] text-navy-800 leading-relaxed">{SHORT_FEATURE[r.id] ?? r.feature}</p>
               <div className="mt-4 grid grid-cols-2 gap-4">
                 <ScoreGauge label="安定性" value={r.stability} color="#1464c9" />
                 <ScoreGauge label="成長性" value={r.growth} color="#2eb4f0" />
               </div>
-              {showFit && axes && (() => {
-                const g = gapNote(r, axes)
-                return <p className="mt-3 text-sm text-navy-700"><b className={g.ok ? 'text-blue-700' : 'text-[#9a5a1f]'}>{g.ok ? '合う点' : 'ここがズレる'}</b>　{g.text}</p>
-              })()}
               <p className="mt-3 text-sm font-bold text-blue-700 inline-flex items-center" aria-hidden>業界紹介を見る<ChevronRight size={18} /></p>
             </Card>
           </li>
@@ -555,26 +507,15 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, on
           </div>
         )}
       </div>
-      <div className="mt-2 flex flex-wrap gap-1.5">{d.tags.map((t) => <Tag key={t}>{t}</Tag>)}</div>
 
-      {insight && (
-        <Card className="mt-4 p-5">
-          <p className="text-xs font-bold text-navy-500">あなたの答え → {d.name}</p>
-          <p className="mt-1 font-bold text-navy-900 leading-relaxed">{insight.lead}</p>
-          {insight.facts.length > 0 && (
-            <ul className="mt-2 space-y-1 text-sm text-navy-700">
-              {insight.facts.map((f) => <li key={f} className="flex gap-2"><span className="mt-2.5 size-1 rounded-full bg-navy-500 shrink-0" aria-hidden />{f}</li>)}
-            </ul>
-          )}
-          <ul className="mt-3 flex flex-col gap-1.5">
-            {insight.points.map((p) => (
-              <li key={p.label} className="text-sm text-navy-700">
-                <b className={p.ok ? 'text-blue-700' : 'text-[#9a5a1f]'}>{p.ok ? '合う点' : 'ズレる点'}</b>　{p.text}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs leading-relaxed text-navy-500">相性は、あなたの希望と業界のスコアの「距離」から計算しています（年収は使っていません）。</p>
-        </Card>
+      {insight && insight.points.length > 0 && (
+        <ul className="mt-4 flex flex-col gap-1.5">
+          {insight.points.map((p) => (
+            <li key={p.label} className="text-sm text-navy-700">
+              <b className={p.ok ? 'text-blue-700' : 'text-[#9a5a1f]'}>{p.ok ? '合う点' : 'ズレる点'}</b>　{p.text}
+            </li>
+          ))}
+        </ul>
       )}
 
       <div><AskAI key={d.id} industryId={d.id} industryName={d.name} companyCount={d.companyCount} starters={d.ask.starters} /></div>
@@ -590,7 +531,7 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, on
         {d.definition && (
           <details className="group mt-3 rounded-xl bg-navy-50 border border-navy-100">
             <summary className="min-h-11 px-3 flex items-center justify-between gap-2 cursor-pointer select-none text-sm font-bold text-navy-700 list-none [&::-webkit-details-marker]:hidden">
-              <span>集計対象の定義を見る{d.companyCount !== null && `（${d.companyCount}社）`}</span>
+              <span>集計対象{d.companyCount !== null && `（${d.companyCount}社）`}</span>
               <ChevronDown size={16} className="shrink-0 transition-transform group-open:rotate-180" />
             </summary>
             <p className="px-3 pb-3 text-xs text-navy-600 leading-relaxed">{d.definition}</p>
@@ -610,7 +551,7 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, on
       <div>
       {/* 解説文が「安定性スコア」「成長性スコア」という言葉を使うので、この2つを必ず併記する */}
       <Card className="mt-4 p-4">
-        <h3 className="font-bold text-navy-900 flex items-center gap-1.5"><ChartNoAxesColumn size={18} className="text-blue-600" />この業界のスコア（1〜5）</h3>
+        <h3 className="font-bold text-navy-900 flex items-center gap-1.5"><ChartNoAxesColumn size={18} className="text-blue-600" />スコア（1〜5）</h3>
         <div className="mt-2 grid grid-cols-2 gap-3">
           {([['安定性スコア', d.stability, d.stabilityN], ['成長性スコア', d.growth, d.growthN]] as const).map(([label, v, n]) => (
             <div key={label} className="rounded-xl bg-navy-50 p-3">
@@ -622,21 +563,19 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, on
         </div>
         {d.dataMode === 'provisional' && <p className="mt-2 text-xs text-amber-800">※いまは概算値です。DBにつながると、実際の集計値に切り替わります。</p>}
         <div className="mt-3 max-w-sm mx-auto"><ValueMap points={points} you={skipped ? null : you} activeId={d.id} /></div>
-        <p className="text-xs text-navy-500 text-center">全上場企業の分布をもとにした相対値です。6業界のスコアは狭い範囲に集まります。</p>
       </Card>
 
       {skipped && (
         <Card className="mt-4 p-4">
-          <h3 className="font-bold text-navy-900">あなたの希望との差</h3>
-          <p className="mt-1 text-sm text-navy-800">診断（約1分）すると、あなたの希望とこの業界の違いが見られます。</p>
+          <p className="text-sm text-navy-800">診断すると、希望との差が見られます。</p>
           <Btn className="mt-3 w-full" onClick={onDiagnose}>診断する</Btn>
         </Card>
       )}
       <Card className="mt-4 p-4">
-        <h3 className="font-bold text-navy-900">業界の数字（最新年度）</h3>
+        <h3 className="font-bold text-navy-900">業界の数字</h3>
         {hasMetrics ? (
           <>
-            <p className="mt-1 text-xs text-navy-600 leading-relaxed">会社ごとの差が大きいため、<Term k="中央値">中央値</Term>と、真ん中の半分の会社が入る範囲（<Term k="四分位">25〜75%</Term>）で示します。</p>
+            <p className="mt-1 text-xs text-navy-600"><Term k="中央値">中央値</Term>と、<Term k="四分位">25〜75%</Term>の範囲</p>
             <dl className="mt-2 divide-y divide-navy-100">
               {d.metrics.map((x) => {
                 const med = fmtMetric(x.unit, x.median)
@@ -668,158 +607,70 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, on
 }
 
 // ---- ホーム -------------------------------------------------------------
-const factCache = new Map<string, string>()
-
-function HomeScreen({ me, list, setItems, nextAction, onFeature, onSeeResult, onOpen }: {
+function HomeScreen({ me, list, nextAction, onFeature, onSeeResult, onOpen }: {
   me: Me; list: IndustryList | null; setItems: (v: HomeItem[]) => void
   nextAction: { text: string; onClick: () => void }; onFeature: (id: FeatureId) => void; onSeeResult: () => void; onOpen: (id: string) => void
 }) {
-  const [editing, setEditing] = useState(false)
-  const items = me.state.home
   const skipped = me.state.skipped
-  const move = (i: number, d: -1 | 1) => {
-    const next = [...items]
-    const j = i + d
-    if (j < 0 || j >= next.length) return
-    ;[next[i], next[j]] = [next[j], next[i]]
-    setItems(next)
-  }
-  const visible = items.filter((x) => x.visible)
   const top3 = list?.items.slice(0, 3) ?? null
-  // ヒーロー用：いちばん近い業界のEDINETデータから一言ファクトを作る（取得済みは使い回してチラつかせない）
-  const heroTop = list && !list.noMatch ? list.items[0] : null
-  const [heroFact, setHeroFact] = useState<string | null>(() => (heroTop ? factCache.get(heroTop.id) ?? null : null))
-  useEffect(() => {
-    if (!heroTop) return
-    const cached = factCache.get(heroTop.id)
-    if (cached !== undefined) { setHeroFact(cached); return }
-    let alive = true
-    api.getIndustry(heroTop.id).then((d) => {
-      const f = buildInsight(d, me.axes).facts[0] ?? ''
-      factCache.set(heroTop.id, f)
-      if (alive) setHeroFact(f)
-    }).catch(() => undefined)
-    return () => { alive = false }
-  }, [heroTop?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="px-5 pt-4 pb-6 lg:px-8 lg:pt-8">
       {skipped ? (
-        <section className="relative isolate overflow-hidden rounded-3xl bg-[#f2f8ff] border border-[#d0e4fa] p-6 lg:p-10"><span className="pointer-events-none -z-10 absolute -right-16 -top-16 size-56 rounded-full bg-sky-500/15" aria-hidden /><span className="pointer-events-none -z-10 absolute right-24 -bottom-20 size-40 rounded-full bg-blue-600/10" aria-hidden />
-          <p className="text-xs font-bold text-navy-500 tracking-widest">MITSUKARU</p>
-          <h2 className="mt-3 text-3xl lg:text-5xl font-bold text-navy-900 leading-tight">8問・約1分で、<br />自分に合う業界が見つかる。</h2>
-          <p className="mt-3 text-navy-600 leading-relaxed">金融庁EDINETの公的データと、あなたの価値観を照らし合わせます。</p>
-          <Btn className="mt-6 px-8" onClick={nextAction.onClick}>診断をはじめる<ArrowRight size={18} /></Btn>
+        <section className="relative isolate overflow-hidden rounded-3xl bg-[#f2f8ff] border border-[#d0e4fa] p-6 lg:p-10">
+          <span className="pointer-events-none -z-10 absolute -right-16 -top-16 size-56 rounded-full bg-sky-500/15" aria-hidden />
+          <h2 className="text-3xl lg:text-5xl font-bold text-navy-900 leading-tight">合う業界、<br />数字で見つける。</h2>
+          <Btn className="mt-6 px-8" onClick={nextAction.onClick}>診断する</Btn>
+          <p className="mt-2 text-xs text-navy-500">8問・約1分</p>
+          <button type="button" onClick={() => onFeature('match')} className="mt-2 min-h-11 text-sm font-bold text-navy-600 hover:underline block">一覧から見る</button>
         </section>
       ) : (
-        <section className="relative isolate overflow-hidden rounded-3xl bg-[#f2f8ff] border border-[#d0e4fa] p-6 lg:p-10"><span className="pointer-events-none -z-10 absolute -right-16 -top-16 size-56 rounded-full bg-sky-500/15" aria-hidden /><span className="pointer-events-none -z-10 absolute right-24 -bottom-20 size-40 rounded-full bg-blue-600/10" aria-hidden />
-          <p className="text-xs font-bold text-navy-500 tracking-widest">YOUR TYPE</p>
-          <button type="button" onClick={onSeeResult} className="mt-2 text-left block">
-            <span className="block text-2xl lg:text-4xl font-bold text-navy-900 leading-snug">{personType(me.axes).name}</span>
-            <span className="block mt-1 text-sm text-navy-500">安定性 {me.axes.stability}・成長性 {me.axes.growth}　診断結果を見る →</span>
-          </button>
-          {heroTop ? (
-            <div className="mt-6 pt-6 border-t border-[#dfe8f2] flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-blue-700 tracking-widest">BEST MATCH</p>
-                <button type="button" onClick={() => onOpen(heroTop.id)} className="mt-1 text-left text-3xl lg:text-4xl font-bold text-navy-900 hover:underline underline-offset-4">{heroTop.name}</button>
-                {heroFact && <p className="mt-2 text-navy-700 leading-relaxed">{heroFact}</p>}
-              </div>
-              {heroTop.score !== null && <p className="shrink-0 text-6xl lg:text-7xl font-bold tabular-nums leading-none text-blue-600">{heroTop.score}<span className="text-2xl text-navy-500 font-medium">%</span></p>}
-            </div>
-          ) : <div className="mt-6 pt-6 border-t border-[#dfe8f2]"><Skeleton lines={2} /></div>}
-          <Btn className="mt-6 px-8" onClick={nextAction.onClick}>相性の高い業界を見る<ArrowRight size={18} /></Btn>
-        </section>
-      )}
-
-      {!skipped && (
         <>
-          <h2 className="mt-8 text-xl font-bold text-navy-900">{list?.noMatch ? 'まだ近い業界（目安）' : 'あなたに近い業界 トップ3'}</h2>
-          <ul className="mt-3 grid gap-2.5 lg:grid-cols-3" aria-busy={top3 === null} aria-label="相性トップ3の業界">
-            {top3 === null && [0, 1, 2].map((i) => <li key={i}><Card className="p-4"><Skeleton lines={2} /></Card></li>)}
+          <section className="relative isolate overflow-hidden rounded-3xl bg-[#f2f8ff] border border-[#d0e4fa] p-6 lg:p-10">
+            <span className="pointer-events-none -z-10 absolute -right-16 -top-16 size-56 rounded-full bg-sky-500/15" aria-hidden />
+            <span className="pointer-events-none -z-10 absolute right-24 -bottom-20 size-40 rounded-full bg-blue-600/10" aria-hidden />
+            <button type="button" onClick={onSeeResult} className="text-left block">
+              <span className="block text-3xl lg:text-5xl font-bold text-navy-900 leading-snug">{personType(me.axes).name}</span>
+            </button>
+          </section>
+
+          <ul className="mt-4 grid gap-2.5 lg:grid-cols-3" aria-busy={top3 === null} aria-label="相性トップ3の業界">
+            {top3 === null && [0, 1, 2].map((i) => <li key={i}><Card className="p-5"><Skeleton lines={2} /></Card></li>)}
             {top3?.map((r) => {
               const th = industryTheme(r.id)
               return (
                 <li key={r.id}>
                   <button type="button" onClick={() => onOpen(r.id)}
-                    className="w-full h-full rounded-2xl border border-[#dfe8f2] bg-white p-4 text-left hover:border-navy-300 transition active:scale-[0.99]">
+                    className="w-full h-full rounded-2xl border border-[#dfe8f2] bg-white p-5 text-left hover:border-navy-300 transition active:scale-[0.99]">
                     <span className="flex items-center gap-3">
-                      <span className="flex-1 min-w-0">
-                        <span className="flex items-center gap-2 text-xs font-bold text-navy-500"><span className="size-2 rounded-full" style={{ background: th.color }} aria-hidden />{r.rank !== null && !list?.noMatch ? (r.tie ? `同着${r.rank}位` : `${r.rank}位`) : ''}</span>
-                        <span className="block mt-0.5 font-bold text-navy-900 leading-snug">{r.name}</span>
-                      </span>
-                      {r.score !== null && <span className="shrink-0 text-3xl font-bold tabular-nums leading-none text-navy-900">{r.score}<span className="text-sm text-navy-500 font-medium">%</span></span>}
-                      <ChevronRight size={18} className="text-navy-400 shrink-0 lg:hidden" />
+                      <span className="size-2 rounded-full shrink-0" style={{ background: th.color }} aria-hidden />
+                      <span className="flex-1 min-w-0 font-bold text-lg text-navy-900 leading-snug">{r.name}</span>
+                      {r.score !== null && <span className="shrink-0 text-4xl font-bold tabular-nums leading-none text-blue-600">{r.score}<span className="text-sm text-navy-500 font-medium">%</span></span>}
                     </span>
                   </button>
                 </li>
               )
             })}
           </ul>
-        </>
-      )}
-
-      <h2 className="mt-8 text-xl font-bold text-navy-900">ほかにできること</h2>
-      {!editing ? (
-        <>
-          <div className="mt-3 grid grid-cols-1 lg:grid-cols-3 gap-2.5">
-            {visible.map(({ id }) => {
-              const f = HOME_FEATURES[id]
-              return (
-                <button key={id} type="button" onClick={() => onFeature(id)}
-                  className="w-full min-h-16 rounded-2xl border border-navy-100 bg-white px-4 py-3 flex items-center gap-3 text-left hover:bg-navy-50 transition active:scale-[0.99]">
-                  <span className="size-11 rounded-xl bg-navy-50 text-navy-700 flex items-center justify-center shrink-0">{f.icon}</span>
-                  <span className="flex-1">
-                    <span className="block font-bold text-navy-900">{f.label}</span>
-                    <span className="block text-xs text-navy-500">{f.desc}</span>
-                  </span>
-                  <ChevronRight size={20} className="text-navy-400" />
-                </button>
-              )
-            })}
-            {visible.length === 0 && <p className="text-sm text-navy-500 py-6 text-center lg:col-span-2">表示する機能がありません。下の「機能を並べ替える」から表示を戻せます。</p>}
+          <div className="mt-3 flex flex-wrap gap-x-6">
+            <button type="button" onClick={nextAction.onClick} className="min-h-11 text-sm font-bold text-blue-700 hover:underline">業界一覧を見る →</button>
+            <button type="button" onClick={() => onFeature('retake')} className="min-h-11 text-sm font-bold text-navy-600 hover:underline">もう一度診断する</button>
           </div>
-          <button type="button" onClick={() => setEditing(true)} className="mt-3 w-full min-h-12 rounded-xl text-sm font-bold text-blue-700 inline-flex items-center justify-center gap-1.5 hover:bg-blue-50">
-            <SlidersHorizontal size={16} />機能を並べ替える
-          </button>
         </>
-      ) : (
-        <div className="mt-3">
-          <p className="text-xs text-navy-500 mb-2">目のマークで表示・非表示、矢印で順番を変えられます。自動で保存されます。</p>
-          <ul className="space-y-2">
-            {items.map((it, i) => (
-              <li key={it.id} className={`rounded-2xl border px-2 py-1.5 flex items-center gap-1 ${it.visible ? 'border-navy-200 bg-white' : 'border-navy-100 bg-navy-50 text-navy-600'}`}>
-                <button type="button" aria-label={`${HOME_FEATURES[it.id].label}を表示`} aria-pressed={it.visible}
-                  onClick={() => setItems(items.map((x) => (x.id === it.id ? { ...x, visible: !x.visible } : x)))}
-                  className="size-11 inline-flex items-center justify-center rounded-lg hover:bg-navy-50">
-                  {it.visible ? <Eye size={20} className="text-blue-700" /> : <EyeOff size={20} />}
-                </button>
-                <span className="flex-1 font-bold">{HOME_FEATURES[it.id].label}</span>
-                <button type="button" aria-label={`${HOME_FEATURES[it.id].label}を上へ`} disabled={i === 0} onClick={() => move(i, -1)} className="size-11 inline-flex items-center justify-center rounded-lg hover:bg-navy-50 disabled:opacity-30"><ChevronUp size={20} /></button>
-                <button type="button" aria-label={`${HOME_FEATURES[it.id].label}を下へ`} disabled={i === items.length - 1} onClick={() => move(i, 1)} className="size-11 inline-flex items-center justify-center rounded-lg hover:bg-navy-50 disabled:opacity-30"><ChevronDown size={20} /></button>
-              </li>
-            ))}
-          </ul>
-          <Btn className="w-full mt-4 lg:w-auto lg:px-10" onClick={() => setEditing(false)}><Check size={18} />完了</Btn>
-        </div>
       )}
     </div>
   )
 }
 
 // ---- 設定 ---------------------------------------------------------------
-function SettingsScreen({ me, meta, onDelete, onRetake }: { me: Me; meta: Meta; onDelete: () => void; onRetake: () => void }) {
+function SettingsScreen({ me, onDelete, onRetake }: { me: Me; onDelete: () => void; onRetake: () => void }) {
   return (
     <div className="px-5 pt-4 pb-6 lg:px-8 lg:pt-8 grid gap-4 lg:grid-cols-2 lg:items-start">
       <h2 className="text-xl font-bold text-navy-900 lg:sr-only">設定</h2>
 
       <Card className="p-4">
         <p className="font-bold text-navy-900">診断</p>
-        <Btn variant="secondary" className="w-full mt-2" onClick={onRetake}><RotateCcw size={18} />診断をやり直す</Btn>
-        <p className="mt-3 text-xs text-navy-500 flex items-start gap-1.5">
-          <Sparkles size={14} className="shrink-0 mt-px text-blue-600" />
-          マッチングは業界単位です。{meta.source}のデータをもとにしています。
-        </p>
+        <Btn variant="secondary" className="w-full mt-2" onClick={onRetake}><RotateCcw size={18} />もう一度診断する</Btn>
       </Card>
 
       <Card className="p-4">
@@ -1066,10 +917,10 @@ export default function App() {
   // ---- 画面下部の固定アクション（親指が届く位置に、その画面で一番使う操作を置く） ----
   let bottomAction: ReactNode = null
   if (screen === 'quiz' && meta && quizIndex >= meta.questions.length) {
-    bottomAction = <Btn className="flex-1 lg:hidden text-lg min-h-14" disabled={submitting} onClick={() => void finishQuiz()}>{submitting ? '保存しています…' : '診断結果を見る'}<ArrowRight size={20} /></Btn>
+    bottomAction = <Btn className="flex-1 lg:hidden text-lg min-h-14" disabled={submitting} onClick={() => void finishQuiz()}>{submitting ? '保存しています…' : '結果を見る'}<ArrowRight size={20} /></Btn>
   }
   if (screen === 'result') {
-    bottomAction = <Btn className="flex-1 lg:flex-none lg:px-10" onClick={() => go('list')}>合いそうな業界を見る<ArrowRight size={18} /></Btn>
+    bottomAction = <Btn className="flex-1 lg:flex-none lg:px-10" onClick={() => go('list')}>業界一覧を見る<ArrowRight size={18} /></Btn>
   }
   if (screen === 'detail' && selectedId) {
     // 戻る操作はヘッダーの矢印と重複するので、下は「次へ」だけ（最後の業界は「一覧にもどる」）
@@ -1138,7 +989,7 @@ export default function App() {
                   onImport={() => setToast('この機能は準備中です')} onSkip={() => void skipDiagnosis()} onFinish={() => void finishQuiz()} submitting={submitting} />
               )}
               {screen === 'result' && me && axes && (
-                <ResultScreen meta={meta} me={me} axes={axes} rows={list} mode={list?.dataMode ?? meta.dataMode}
+                <ResultScreen meta={meta} me={me} axes={axes} rows={list} mode={list?.dataMode ?? meta.dataMode} onOpen={openIndustry}
                   onFit={() => { setLocalAxes(null); patchLocal({ feedback: 'fit', adjusted: null }); void save({ adjusted: null, feedback: 'fit' }) }}
                   onAdjust={() => { setLocalAxes(me.axes); patchLocal({ feedback: 'adjust' }); void save({ adjusted: me.axes, feedback: 'adjust' }) }}
                   onSlide={(a) => { setLocalAxes(a); schedule('adjusted', { adjusted: a }) }}
@@ -1152,7 +1003,7 @@ export default function App() {
               {screen === 'detail' && selectedId && (
                 <DetailScreen industryId={selectedId} reloadKey={profileKey} skipped={skipped} you={axes} points={rows ?? []} onError={onError} onDiagnose={startQuiz} />
               )}
-              {screen === 'settings' && me && <SettingsScreen me={me} meta={meta} onDelete={() => setModal('delete')} onRetake={startQuiz} />}
+              {screen === 'settings' && me && <SettingsScreen me={me} onDelete={() => setModal('delete')} onRetake={startQuiz} />}
             </main>
 
             <div className="sticky bottom-0 z-30">

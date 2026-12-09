@@ -94,7 +94,6 @@ export function ValueMap({ points, you, activeId }: { points: MapPoint[]; you?: 
         </g>
       )}
     </svg>
-    {focusMode && <p className="text-xs text-navy-500 text-center">ほかの業界の点にふれる（タップする）と、名前が出ます。</p>}
     </div>
   )
 }

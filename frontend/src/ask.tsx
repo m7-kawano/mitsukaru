@@ -63,7 +63,7 @@ export function AskAI({ industryId, industryName, companyCount, starters }: { in
   return (
     <Card className="mt-4 p-4 !bg-[#f2f8ff] !border-[#d0e4fa]">
       <div className="flex items-start gap-2">
-        <h3 className="flex-1 font-bold text-navy-900 flex items-center gap-1.5"><Sparkles size={18} className="text-blue-600" />{industryName}について、AIに聞いてみる</h3>
+        <h3 className="flex-1 font-bold text-navy-900 flex items-center gap-1.5"><Sparkles size={18} className="text-blue-600" />気になることを聞く</h3>
         {msgs.length > 0 && (
           <button type="button" onClick={() => setMsgs([])} className="shrink-0 -my-1 min-h-11 px-2 text-xs font-bold text-navy-600 inline-flex items-center gap-1 hover:text-navy-900">
             <RotateCcw size={14} />やり直す
@@ -72,7 +72,7 @@ export function AskAI({ industryId, industryName, companyCount, starters }: { in
       </div>
       <p className="mt-1 text-xs text-navy-600 leading-relaxed flex items-start gap-1.5">
         <Database size={14} className="shrink-0 mt-0.5 text-blue-600" />
-        <span>{basis}します。社風や口コミなど、データにないことは「分からない」と答えます。</span>
+        <span>{basis}。データにないことは「分からない」と答えます。</span>
       </p>
 
       {msgs.length === 0 && (
