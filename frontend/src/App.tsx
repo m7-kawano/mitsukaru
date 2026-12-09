@@ -90,6 +90,7 @@ function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () =>
 function QuizScreen(props: {
   meta: Meta; index: number; answers: (number | null)[]
   onAnswer: (i: number, v: number) => void; onBack: () => void; onImport: () => void; onSkip: () => void
+  onFinish: () => void; submitting: boolean
 }) {
   const { meta, index, answers, onAnswer, onBack } = props
   const total = meta.questions.length
@@ -115,8 +116,8 @@ function QuizScreen(props: {
   })
 
   return (
-    <div className="flex-1 flex flex-col w-full max-w-xl mx-auto px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-4 lg:justify-start lg:pt-16 lg:pb-12">
-      <div className="flex items-center gap-2">
+    <div className="flex-1 flex flex-col w-full max-w-xl lg:max-w-none mx-auto px-5 lg:px-12 pt-[max(0.75rem,env(safe-area-inset-top))] pb-4 lg:justify-start lg:pt-10 lg:pb-12">
+      <div className="flex items-center gap-2 lg:max-w-6xl lg:mx-auto lg:w-full">
         <button type="button" onClick={onBack} className="size-11 -ml-2 inline-flex items-center justify-center rounded-full hover:bg-navy-50" aria-label="戻る"><ChevronLeft size={24} /></button>
         <div className="flex-1 h-2 bg-navy-100 rounded-full overflow-hidden" role="progressbar" aria-label="診断の進み具合" aria-valuetext={isPrefs ? 'すべて回答済み' : `${step}/${total}問目`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={isPrefs ? total : step}>
           <div className="h-full bg-blue-600 rounded-full transition-all duration-300" style={{ width: `${((isPrefs ? total : step) / total) * 100}%` }} />
@@ -127,13 +128,13 @@ function QuizScreen(props: {
       {!isPrefs ? (
         <>
           {/* 質問の行数が違っても回答ボタンの位置が動かないよう、PCでは3行ぶんの高さを確保して上から並べる */}
-          <div className="pt-8 lg:min-h-[10.5rem]">
+          <div className="pt-8 lg:pt-12 lg:min-h-[14.5rem] lg:text-center lg:max-w-4xl lg:mx-auto lg:w-full">
             <p className="text-sm font-bold text-blue-700" aria-live="polite">質問 {step} / {total}</p>
-            <h2 className="mt-2 text-2xl font-bold leading-snug text-navy-900">{meta.questions[index].text}</h2>
+            <h2 className="mt-2 text-2xl lg:mt-4 lg:text-4xl font-bold leading-snug text-navy-900">{meta.questions[index].text}</h2>
           </div>
           {/* スマホ：余白で回答ボタンを画面下部（親指の届く範囲）に押し下げる */}
-          <div className="flex-1 min-h-8 lg:flex-none lg:min-h-0 lg:h-8" />
-          <div className="space-y-2.5" role="radiogroup" aria-label={meta.questions[index].text}>
+          <div className="flex-1 min-h-8 lg:flex-none lg:min-h-0 lg:h-4" />
+          <div className="space-y-2.5 lg:space-y-0 lg:grid lg:grid-cols-5 lg:gap-4 lg:max-w-6xl lg:mx-auto lg:w-full" role="radiogroup" aria-label={meta.questions[index].text}>
             {meta.scale.map((label, i) => {
               const v = i + 1
               const selected = flash === v || (flash === null && answers[index] === v)
@@ -146,17 +147,17 @@ function QuizScreen(props: {
                     const g = e.currentTarget.parentElement!.querySelectorAll<HTMLElement>('[role=radio]')
                     g[(i + d + g.length) % g.length].focus()
                   }}
-                  className={`w-full min-h-13 px-4 rounded-xl border text-left font-bold flex items-center gap-3 transition active:scale-[0.99] ${selected ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-navy-300 text-navy-800 hover:bg-navy-50'}`}>
-                  <span className={`size-6 rounded-full border-2 flex items-center justify-center shrink-0 ${selected ? 'border-white' : 'border-navy-400'}`}>
+                  className={`w-full min-h-13 px-4 rounded-xl border text-left font-bold flex items-center gap-3 lg:flex-col lg:justify-start lg:pt-7 lg:text-center lg:min-h-36 lg:gap-4 lg:px-2 transition active:scale-[0.99] ${selected ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-navy-300 text-navy-800 hover:bg-navy-50'}`}>
+                  <span className={`size-6 lg:size-8 rounded-full border-2 flex items-center justify-center shrink-0 ${selected ? 'border-white' : 'border-navy-400'}`}>
                     {selected && <span className="size-2.5 rounded-full bg-white" />}
                   </span>
-                  <span className="flex-1">{label}</span>
+                  <span className="flex-1 lg:flex-none lg:text-base">{label}</span>
                   <kbd className={`hidden lg:inline-flex size-6 items-center justify-center rounded border text-xs font-sans ${selected ? 'border-white/60' : 'border-navy-200 text-navy-500'}`}>{v}</kbd>
                 </button>
               )
             })}
           </div>
-          <div className="mt-2 flex items-center justify-between min-h-11">
+          <div className="mt-2 flex items-center justify-between min-h-11 lg:max-w-6xl lg:mx-auto lg:w-full">
             {index > 0 ? (
               <button type="button" onClick={onBack} className="min-h-11 -ml-1 px-1 text-sm font-bold text-navy-600 inline-flex items-center hover:text-navy-900">
                 <ChevronLeft size={18} />前の質問に戻る
@@ -164,9 +165,9 @@ function QuizScreen(props: {
             ) : <span />}
             <span className="hidden lg:inline text-xs text-navy-500">キーボードの 1〜5 でも回答できます</span>
           </div>
-          {index > 0 && <div className="mt-1 pt-2 border-t border-transparent min-h-[6.2rem]" aria-hidden />}{/* 1問目の追加リンクと同じ高さ。質問ごとに回答ボタンの位置が動かないように */}
+          {index > 0 && <div className="mt-1 pt-2 border-t border-transparent min-h-[6.2rem] lg:max-w-6xl lg:mx-auto lg:w-full" aria-hidden />}{/* 1問目の追加リンクと同じ高さ。質問ごとに回答ボタンの位置が動かないように */}
           {index === 0 && (
-            <div className="mt-1 pt-2 border-t border-navy-100 flex flex-wrap gap-x-5 min-h-[6.2rem] content-start">
+            <div className="mt-1 pt-2 border-t border-navy-100 flex flex-wrap gap-x-5 min-h-[6.2rem] content-start lg:max-w-6xl lg:mx-auto lg:w-full lg:justify-center">
               <button type="button" onClick={props.onSkip} className="min-h-11 text-sm font-bold text-navy-600 inline-flex items-center gap-1.5 hover:underline">
                 <FastForward size={16} />診断をスキップして業界を見る
               </button>
@@ -178,8 +179,10 @@ function QuizScreen(props: {
         </>
       ) : (
         <>
-          <h2 className="mt-6 text-2xl font-bold text-navy-900">{total}問すべてに答えました</h2>
-          <p className="mt-2 text-sm text-navy-600 leading-relaxed">あなたの「安定性」「成長性」の希望と、6つの業界の近さを計算します。</p>
+          <h2 className="mt-6 lg:mt-24 text-2xl lg:text-4xl lg:text-center font-bold text-navy-900">{total}問すべてに答えました</h2>
+          <p className="mt-2 text-sm lg:text-base lg:text-center text-navy-600 leading-relaxed">あなたの「安定性」「成長性」の希望と、6つの業界の近さを計算します。</p>
+          {/* PCでは、質問と同じ中央の列にボタンを置く（スマホは画面下の固定ボタン） */}
+          <Btn className="hidden lg:inline-flex mt-8 lg:mt-10 self-center px-12 text-lg min-h-14" disabled={props.submitting} onClick={props.onFinish}>{props.submitting ? '保存しています…' : '診断結果を見る'}<ArrowRight size={20} /></Btn>
         </>
       )}
     </div>
@@ -937,7 +940,7 @@ export default function App() {
   // ---- 画面下部の固定アクション（親指が届く位置に、その画面で一番使う操作を置く） ----
   let bottomAction: ReactNode = null
   if (screen === 'quiz' && meta && quizIndex >= meta.questions.length) {
-    bottomAction = <Btn className="flex-1 lg:flex-none lg:px-10 text-lg min-h-14" disabled={submitting} onClick={finishQuiz}>{submitting ? '保存しています…' : '診断結果を見る'}<ArrowRight size={20} /></Btn>
+    bottomAction = <Btn className="flex-1 lg:hidden text-lg min-h-14" disabled={submitting} onClick={finishQuiz}>{submitting ? '保存しています…' : '診断結果を見る'}<ArrowRight size={20} /></Btn>
   }
   if (screen === 'result') {
     bottomAction = <Btn className="flex-1 lg:flex-none lg:px-10" onClick={() => go('list')}>合いそうな業界を見る<ArrowRight size={18} /></Btn>
@@ -1001,7 +1004,7 @@ export default function App() {
                 <QuizScreen meta={meta} index={quizIndex} answers={draftAnswers}
                   onAnswer={(i, v) => { setDraftAnswers((a) => { const n = [...a]; n[i] = v; return n }); setQuizIndex(i + 1) }}
                   onBack={() => (quizIndex === 0 ? go(me?.state.diagnosed ? 'home' : 'welcome') : setQuizIndex(quizIndex - 1))}
-                  onImport={() => setToast('この機能は準備中です')} onSkip={() => void skipDiagnosis()} />
+                  onImport={() => setToast('この機能は準備中です')} onSkip={() => void skipDiagnosis()} onFinish={() => void finishQuiz()} submitting={submitting} />
               )}
               {screen === 'result' && me && axes && (
                 <ResultScreen meta={meta} me={me} axes={axes} rows={list} mode={list?.dataMode ?? meta.dataMode}
@@ -1043,7 +1046,7 @@ export default function App() {
                 </div>
               )}
               {bottomAction && (
-                <div className={`px-4 pt-2.5 lg:px-6 bg-white/95 backdrop-blur border-t border-navy-100 ${showNav ? 'pb-2.5' : 'pb-[calc(10px+env(safe-area-inset-bottom))]'}`}>
+                <div className={`px-4 pt-2.5 lg:px-6 bg-white/95 backdrop-blur border-t border-navy-100 ${screen === 'quiz' ? 'lg:hidden' : ''} ${showNav ? 'pb-2.5' : 'pb-[calc(10px+env(safe-area-inset-bottom))]'}`}>
                   <div className="flex gap-2 lg:justify-end">{bottomAction}</div>
                 </div>
               )}
