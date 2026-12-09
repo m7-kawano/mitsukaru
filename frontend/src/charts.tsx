@@ -35,13 +35,14 @@ export const TREND_ORDER = Object.keys(METRIC_LABEL)
 // ---- 価値観の地図 ---------------------------------------------------------
 export interface MapPoint { id: string; name: string; stability: number; growth: number }
 
-export function ValueMap({ points, you, activeId }: { points: MapPoint[]; you?: Axes | null; activeId?: string | null }) {
+/** onSelect を渡すと、業界の点をクリック／Enterで選べる（ホーム用）。home＝ホームの見せ方（1位は水色のハロー、ほかはスレート色。ラベルは全部出す） */
+export function ValueMap({ points, you, activeId, onSelect, home = false }: { points: MapPoint[]; you?: Axes | null; activeId?: string | null; onSelect?: (id: string) => void; home?: boolean }) {
   const W = 320, H = 300, L = 40, R = 14, T = 14, B = 38
   const x = (v: number) => L + ((v - 1) / 4) * (W - L - R)
   const y = (v: number) => H - B - ((v - 1) / 4) * (H - T - B)
   const ticks = [1, 2, 3, 4, 5]
   // 業界ページ（activeId あり）：いま見ている業界だけ常にラベル。ほかはホバー／タップした点だけラベルを出す
-  const focusMode = !!activeId
+  const focusMode = !!activeId && !home
   const [picked, setPicked] = useState<string | null>(null)
   const shortName = (n: string) => n.replace(/（.*$/, '')
   return (
@@ -67,9 +68,25 @@ export function ValueMap({ points, you, activeId }: { points: MapPoint[]; you?: 
         const showLabel = focusMode ? on || picked === p.id : true
         // 近い点とラベルが重ならないよう、先にある近い点の数だけ下へずらす（全ラベル表示のときだけ）
         const dy = focusMode ? 0 : points.slice(0, idx).filter((q) => Math.abs(q.stability - p.stability) < 0.5 && Math.abs(q.growth - p.growth) < 0.15).length * 11
-        const right = p.stability < 3.05 || (dy > 0 && p.stability < 3.6)
-        const color = on ? '#1464c9' : '#cbd5e1'
-        const r = focusMode ? (on ? 9 : 5) : on ? 6 : 5
+        let right = p.stability < 3.05 || (dy > 0 && p.stability < 3.6)
+        // ホーム：右隣に近い点があるときは、ラベルを左へ逃がす（文字の重なり防止）
+        if (home && right && points.some((q) => q.id !== p.id && q.stability > p.stability && q.stability - p.stability < 1.2 && Math.abs(q.growth - p.growth) < 0.3)) right = false
+        const color = on ? '#1464c9' : home ? '#94a3b8' : '#cbd5e1'
+        const r = focusMode ? (on ? 9 : 5) : home ? (on ? 8 : 5.5) : on ? 6 : 5
+        const clickable = !!onSelect
+        if (clickable) {
+          return (
+            <g key={p.id} className="cursor-pointer outline-none focus-visible:[&>circle:last-of-type]:stroke-[#102138]" tabIndex={0} role="link"
+              aria-label={`${p.name}（安定${p.stability.toFixed(1)}・成長${p.growth.toFixed(1)}）の業界紹介を開く`}
+              onClick={() => onSelect!(p.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect!(p.id) } }}>
+              <circle cx={x(p.stability)} cy={y(p.growth)} r="16" fill="transparent" />
+              {on && home && <circle cx={x(p.stability)} cy={y(p.growth)} r="15" fill="#bae6fd" opacity="0.7" />}
+              <circle cx={x(p.stability)} cy={y(p.growth)} r={r} fill={color} stroke="#fff" strokeWidth="1.5" />
+              <text x={x(p.stability) + (right ? 12 : -12)} y={y(p.growth) + 3.5 + dy} fontSize={on ? 11 : 10} fontWeight={on ? 700 : 500}
+                textAnchor={right ? 'start' : 'end'} fill={on ? '#0e4fa1' : '#46566d'} paintOrder="stroke" stroke="#fff" strokeWidth="3.5">{shortName(p.name)}</text>
+            </g>
+          )
+        }
         return (
           <g key={p.id} className={focusMode && !on ? 'cursor-pointer' : undefined} tabIndex={focusMode && !on ? 0 : undefined} role={focusMode && !on ? 'button' : undefined}
             aria-label={focusMode && !on ? `${p.name}（安定${p.stability.toFixed(1)}・成長${p.growth.toFixed(1)}）` : undefined}

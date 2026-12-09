@@ -33,12 +33,18 @@ function AnswerBody({ text }: { text: string }) {
 }
 const MAX_LEN = 200
 
-export function AskAI({ industryId, industryName, companyCount, starters }: { industryId: string; industryName: string; companyCount: number | null; mode?: AskMode; starters: string[] }) {
+export function AskAI({ industryId, industryName, companyCount, starters, autoQuestion, onAutoSent }: {
+  industryId: string; industryName: string; companyCount: number | null; mode?: AskMode; starters: string[]
+  /** ホームのチップから来たとき：この質問を自動で送る（ユーザーがチップを押した場合だけ） */
+  autoQuestion?: string | null; onAutoSent?: () => void
+}) {
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
   const first = useRef(true)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const autoDone = useRef(false)
 
   useEffect(() => {
     if (first.current) { first.current = false; return }
@@ -59,8 +65,21 @@ export function AskAI({ industryId, industryName, companyCount, starters }: { in
     } finally { setBusy(false) }
   }
 
+  useEffect(() => {
+    if (!autoQuestion || autoDone.current) return
+    autoDone.current = true
+    onAutoSent?.()
+    // 画面が出そろってから、質問ボックスまでスクロールして送信
+    window.setTimeout(() => {
+      wrapRef.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+      void send(autoQuestion)
+    }, 250)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoQuestion])
+
   const basis = `金融庁 EDINET 集計データ${companyCount != null ? `（${companyCount}社）` : ''}をもとに回答`
   return (
+    <div ref={wrapRef} className="scroll-mt-16">
     <Card className="mt-4 p-4 !bg-[#f2f8ff] !border-[#d0e4fa]">
       <div className="flex items-start gap-2">
         <h3 className="flex-1 font-bold text-navy-900 flex items-center gap-1.5"><Sparkles size={18} className="text-blue-600" />気になることを聞く</h3>
@@ -128,5 +147,6 @@ export function AskAI({ industryId, industryName, companyCount, starters }: { in
         </button>
       </form>
     </Card>
+    </div>
   )
 }

@@ -13,7 +13,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  ArrowRight, Building2, CalendarClock, ChevronRight, Compass, Database, FastForward, House, Info, RefreshCw, RotateCcw, Settings,
+  ArrowRight, Building2, Sparkles, CalendarClock, ChevronRight, Compass, Database, FastForward, House, Info, RefreshCw, RotateCcw, Settings,
   ShieldCheck, SlidersHorizontal, Trash2, WifiOff, X, ChevronLeft, ThumbsUp, TriangleAlert, Users, ChartNoAxesColumn,
 } from 'lucide-react'
 import {
@@ -30,6 +30,7 @@ import { QuizProgress } from './motion'
 import { beginReveal, isRevealActive } from './reveal'
 import { MitsukaruLogo } from './logo'
 import { DebugPanel, readDebug, setDebug } from './debug'
+import { computeHighlights, type Highlight } from './home'
 import { buildInsight, fitMark, industryTheme, INDUSTRY_ORDER, personType, ScoreGauge, topAnswers } from './insight'
 
 // =====================================================================
@@ -441,7 +442,8 @@ function useIsWide() {
   return wide
 }
 
-function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, onDiagnose }: {
+function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, onDiagnose, autoQuestion, onAutoSent }: {
+  autoQuestion?: string | null; onAutoSent?: () => void
   industryId: string; reloadKey: string; skipped: boolean; you: Axes | null
   points: { id: string; name: string; stability: number; growth: number }[]; onError: (e: unknown) => void; onDiagnose: () => void
 }) {
@@ -491,7 +493,7 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, on
         </ul>
       )}
 
-      <div><AskAI key={d.id} industryId={d.id} industryName={d.name} companyCount={d.companyCount} starters={d.ask.starters} /></div>
+      <div><AskAI key={d.id} industryId={d.id} industryName={d.name} companyCount={d.companyCount} starters={d.ask.starters} autoQuestion={autoQuestion} onAutoSent={onAutoSent} /></div>
 
       <div className="lg:grid lg:grid-cols-2 lg:gap-x-5 lg:items-start">
       <div>
@@ -580,15 +582,61 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, on
 }
 
 // ---- ホーム -------------------------------------------------------------
-function HomeScreen({ me, list, nextAction, onFeature, onSeeResult, onOpen }: {
-  me: Me; list: IndustryList | null; setItems: (v: HomeItem[]) => void
-  nextAction: { text: string; onClick: () => void }; onFeature: (id: FeatureId) => void; onSeeResult: () => void; onOpen: (id: string) => void
+function HighlightCard({ highlights, onOpen, loading }: { highlights: Highlight[]; onOpen: (id: string) => void; loading: boolean }) {
+  return (
+    <Card className="p-5 h-full">
+      <h3 className="font-bold text-navy-900">EDINETデータで見る6業界の傾向</h3>
+      <ul className="mt-2 divide-y divide-navy-100" aria-busy={loading}>
+        {loading && [0, 1, 2].map((i) => <li key={i} className="py-3"><Skeleton lines={2} /></li>)}
+        {highlights.map((h) => (
+          <li key={h.key}>
+            <button type="button" onClick={() => onOpen(h.industryId)} className="w-full min-h-14 py-3 flex items-center gap-3 text-left hover:bg-blue-50/50 rounded-lg -mx-2 px-2 transition">
+              <span className="flex-1 min-w-0">
+                <span className="block text-xs font-bold text-navy-500">{h.label}</span>
+                <span className="block font-bold text-navy-900 leading-snug">{h.industryName}</span>
+              </span>
+              <span className="shrink-0 text-right">
+                <span className="text-2xl font-bold tabular-nums text-blue-600 leading-none">{h.value}</span>
+                {h.note && <span className="block text-xs text-navy-500 tabular-nums">{h.note}</span>}
+              </span>
+              <ChevronRight size={16} className="shrink-0 text-navy-300" aria-hidden />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-xs text-navy-500">{SOURCE}</p>
+    </Card>
+  )
+}
+
+function HomeScreen({ me, meta, list, nextAction, onFeature, onSeeResult, onOpen, onAsk }: {
+  me: Me; meta: Meta; list: IndustryList | null; setItems: (v: HomeItem[]) => void
+  nextAction: { text: string; onClick: () => void }; onFeature: (id: FeatureId) => void; onSeeResult: () => void
+  onOpen: (id: string) => void; onAsk: (id: string, q: string) => void
 }) {
   const skipped = me.state.skipped
   const top3 = list?.items.slice(0, 3) ?? null
+  const type = personType(me.axes)
+  const effects = topAnswers(meta, me.state.answers).slice(0, 2)
+  // 業界の数字（中央値）は業界詳細API（LLMは呼ばない）から。取れなければ、一覧の2項目だけ出す
+  const [details, setDetails] = useState<IndustryDetailData[] | null>(null)
+  useEffect(() => {
+    let alive = true
+    Promise.all(INDUSTRY_ORDER.map((id) => api.getIndustry(id))).then((r) => { if (alive) setDetails(r) }).catch(() => { /* 2項目だけ表示 */ })
+    return () => { alive = false }
+  }, [])
+  const highlights = useMemo(() => (list ? computeHighlights(list.items, details) : []), [list, details])
+  const highlightLoading = !list
+  const hasMatch = !skipped && !!list && !list.noMatch
+  const asks = hasMatch && top3 ? [
+    { r: top3[0], q: `${top3[0]?.name}の最新トレンドは？` },
+    { r: top3[1], q: `${top3[1]?.name}の今後の課題は？` },
+    { r: top3[2], q: `${top3[2]?.name}の働き方の特徴は？` },
+  ].filter((x) => x.r) : []
+  const mapPoints = list?.items ?? []
 
   return (
-    <div className="px-5 pt-4 pb-6 lg:px-8 lg:pt-8">
+    <div className="px-5 pt-4 pb-8 lg:px-8 lg:pt-8">
       {skipped ? (
         <section className="relative isolate overflow-hidden rounded-3xl bg-[#f2f8ff] border border-[#d0e4fa] p-6 lg:p-10">
           <span className="pointer-events-none -z-10 absolute -right-16 -top-16 size-56 rounded-full bg-sky-500/15" aria-hidden />
@@ -598,38 +646,93 @@ function HomeScreen({ me, list, nextAction, onFeature, onSeeResult, onOpen }: {
           <button type="button" onClick={() => onFeature('match')} className="mt-2 min-h-11 text-sm font-bold text-navy-600 hover:underline block">一覧から見る</button>
         </section>
       ) : (
-        <>
-          <section className="relative isolate overflow-hidden rounded-3xl bg-[#f2f8ff] border border-[#d0e4fa] p-6 lg:p-10">
-            <span className="pointer-events-none -z-10 absolute -right-16 -top-16 size-56 rounded-full bg-sky-500/15" aria-hidden />
-            <span className="pointer-events-none -z-10 absolute right-24 -bottom-20 size-40 rounded-full bg-blue-600/10" aria-hidden />
-            <button type="button" onClick={onSeeResult} className="text-left block">
-              <span className="block text-3xl lg:text-5xl font-bold text-navy-900 leading-snug">{personType(me.axes).name}</span>
-            </button>
-          </section>
-
-          <ul className="mt-4 grid gap-2.5 lg:grid-cols-3" aria-busy={top3 === null} aria-label="相性トップ3の業界">
-            {top3 === null && [0, 1, 2].map((i) => <li key={i}><Card className="p-5"><Skeleton lines={2} /></Card></li>)}
-            {top3?.map((r) => {
-              const th = industryTheme(r.id)
-              return (
-                <li key={r.id}>
-                  <button type="button" onClick={() => onOpen(r.id)}
-                    className="w-full h-full rounded-2xl border border-[#dfe8f2] bg-white p-5 text-left hover:border-navy-300 transition active:scale-[0.99]">
-                    <span className="flex items-center gap-3">
-                      <span className="size-2 rounded-full shrink-0" style={{ background: th.color }} aria-hidden />
-                      <span className="flex-1 min-w-0 font-bold text-lg text-navy-900 leading-snug">{r.name}</span>
-                      {r.score !== null && <span className="shrink-0 text-4xl font-bold tabular-nums leading-none text-blue-600">{r.score}<span className="text-sm text-navy-500 font-medium">%</span></span>}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-          <div className="mt-3 flex flex-wrap gap-x-6">
-            <button type="button" onClick={nextAction.onClick} className="min-h-11 text-sm font-bold text-blue-700 hover:underline">業界一覧を見る →</button>
-            <button type="button" onClick={() => onFeature('retake')} className="min-h-11 text-sm font-bold text-navy-600 hover:underline">もう一度診断する</button>
+        <section className="relative isolate overflow-hidden rounded-3xl bg-[#f2f8ff] border border-[#d0e4fa] p-6 lg:p-10">
+          <span className="pointer-events-none -z-10 absolute -right-16 -top-16 size-56 rounded-full bg-sky-500/15" aria-hidden />
+          <span className="pointer-events-none -z-10 absolute right-24 -bottom-20 size-40 rounded-full bg-blue-600/10" aria-hidden />
+          <div className="lg:flex lg:items-end lg:justify-between lg:gap-8">
+            <div className="min-w-0">
+              <button type="button" onClick={onSeeResult} className="text-left block">
+                <span className="block text-3xl lg:text-5xl font-bold text-navy-900 leading-snug">{type.name}</span>
+              </button>
+              <p className="mt-2 text-navy-700 leading-relaxed">{type.comment}</p>
+              <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="あなたの軸">
+                {[`安定性 ${me.axes.stability}`, `成長性 ${me.axes.growth}`, ...effects.map((e) => e.label)].map((t) => (
+                  <li key={t} className="text-sm font-medium rounded-full px-3 py-1 bg-[#EAF4FF] text-[#0E4FA1] tabular-nums">{t}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="mt-4 lg:mt-0 shrink-0 flex flex-wrap items-center gap-x-5">
+              <button type="button" onClick={nextAction.onClick} className="min-h-11 text-sm font-bold text-blue-700 hover:underline">業界一覧を見る →</button>
+              <button type="button" onClick={() => onFeature('retake')} className="min-h-11 text-sm font-bold text-navy-600 hover:underline">もう一度診断する</button>
+            </div>
           </div>
-        </>
+        </section>
+      )}
+
+      {!skipped && (
+        <ul className="mt-4 grid gap-2.5 lg:grid-cols-3" aria-busy={top3 === null} aria-label="相性トップ3の業界">
+          {top3 === null && [0, 1, 2].map((i) => <li key={i}><Card className="p-5"><Skeleton lines={3} /></Card></li>)}
+          {top3?.map((r, i) => {
+            const th = industryTheme(r.id)
+            const best = i === 0 && !list?.noMatch
+            return (
+              <li key={r.id}>
+                <button type="button" onClick={() => onOpen(r.id)} aria-label={`${r.name}の業界紹介を開く`}
+                  className={`w-full h-full rounded-2xl border p-5 text-left transition duration-150 hover:-translate-y-0.5 hover:shadow-md hover:shadow-blue-900/10 active:translate-y-0 active:scale-[0.99] ${best ? 'bg-[#F2F8FF] border-[#BDD8FA]' : 'bg-white border-[#dfe8f2] hover:border-navy-300'}`}>
+                  {best && <span className="block mb-1.5 text-[10px] font-bold tracking-[0.12em] text-blue-700">BEST MATCH</span>}
+                  <span className="flex items-center gap-3">
+                    <span className="size-2 rounded-full shrink-0" style={{ background: th.color }} aria-hidden />
+                    <span className="flex-1 min-w-0 font-bold text-lg text-navy-900 leading-snug">{r.name}</span>
+                    {r.score !== null && <span className="shrink-0 text-4xl font-bold tabular-nums leading-none text-blue-600">{r.score}<span className="text-sm text-navy-500 font-medium">%</span></span>}
+                  </span>
+                  <span className="mt-3 grid gap-1.5">
+                    {([['安定性', r.stability, '#1464C9'], ['成長性', r.growth, '#2EB4F0']] as const).map(([label, v, color]) => (
+                      <span key={label} className="flex items-center gap-2 text-xs text-navy-500">
+                        <span className="w-10 shrink-0">{label}</span>
+                        <span className="flex-1 h-1 rounded-full bg-navy-100 overflow-hidden" aria-hidden><span className="block h-full rounded-full" style={{ width: `${(v / 5) * 100}%`, background: color }} /></span>
+                        <span className="w-7 text-right tabular-nums text-navy-700 font-bold">{v.toFixed(1)}</span>
+                      </span>
+                    ))}
+                  </span>
+                  <span className="mt-3 block text-sm text-navy-600 leading-snug">{SHORT_FEATURE[r.id] ?? r.feature}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      <div className={`mt-4 grid gap-4 ${skipped ? '' : 'lg:grid-cols-2'} lg:items-stretch`}>
+        {!skipped && (
+          <Card className="p-5">
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="font-bold text-navy-900">あなたの価値観マップ</h3>
+              <button type="button" onClick={onSeeResult} className="min-h-11 -my-2 text-xs font-bold text-blue-700 hover:underline shrink-0">結果画面で微調整する →</button>
+            </div>
+            <div className="mt-1 max-w-md mx-auto w-full">
+              {list ? <ValueMap home points={mapPoints} you={me.axes} activeId={hasMatch ? top3?.[0]?.id : undefined} onSelect={onOpen} /> : <div className="h-64"><Skeleton lines={6} /></div>}
+            </div>
+            <p className="text-xs text-navy-500 text-center">{SOURCE}・点を押すと業界紹介へ</p>
+          </Card>
+        )}
+        <HighlightCard highlights={highlights} onOpen={onOpen} loading={highlightLoading} />
+      </div>
+
+      {asks.length > 0 && (
+        <section className="mt-4" aria-label="AIに聞く">
+          <h3 className="font-bold text-navy-900 flex items-center gap-1.5"><Sparkles size={18} className="text-blue-600" />気になる動向をAIに聞いてみる</h3>
+          <ul className="mt-2 flex flex-col lg:flex-row lg:flex-wrap gap-2">
+            {asks.map(({ r, q }) => (
+              <li key={r.id}>
+                <button type="button" onClick={() => onAsk(r.id, q)}
+                  className="w-full min-h-11 px-4 py-2 rounded-full border border-[#BDD8FA] bg-white text-left text-sm font-bold text-blue-800 hover:bg-blue-50 active:bg-blue-100 transition">
+                  {q}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-xs text-navy-500">業界ページで、その場でAIが答えます。</p>
+        </section>
       )}
     </div>
   )
@@ -675,6 +778,8 @@ export default function App() {
   const [localAxes, setLocalAxes] = useState<Axes | null>(null)
   const [list, setList] = useState<IndustryList | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  /** ホームのAIチップから業界ページへ来たとき、質問を自動で送る */
+  const [pendingAsk, setPendingAsk] = useState<{ id: string; q: string } | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [modal, setModal] = useState<'delete' | null>(null)
   const [term, setTerm] = useState<TermKey | null>(null)
@@ -801,7 +906,7 @@ export default function App() {
 
   // ---- 業界一覧の読み込み（診断結果が変わったら読み直す） ----
   const profileKey = me ? JSON.stringify([me.axes, me.state.skipped]) : ''
-  const needRows = screen === 'list' || screen === 'result' || (screen === 'home' && !me?.state.skipped) || (screen === 'detail' && list === null)
+  const needRows = screen === 'list' || screen === 'result' || screen === 'home' || (screen === 'detail' && list === null)
   useEffect(() => {
     if (!me?.state.diagnosed || !needRows) return
     let alive = true
@@ -868,7 +973,8 @@ export default function App() {
     }
   }
 
-  const openIndustry = (id: string) => { setSelectedId(id); go('detail') }
+  const openIndustry = (id: string) => { setPendingAsk(null); setSelectedId(id); go('detail') }
+  const askIndustry = (id: string, q: string) => { setPendingAsk({ id, q }); setSelectedId(id); go('detail') }
 
   const deleteAll = async () => {
     try {
@@ -982,12 +1088,13 @@ export default function App() {
                   onReset={() => { setLocalAxes(me.computedAxes); schedule('adjusted', { adjusted: me.computedAxes }) }} />
               )}
               {screen === 'home' && me && (
-                <HomeScreen me={me} list={list} onOpen={openIndustry} nextAction={{ text: nextAction.text, onClick: () => (nextAction.target === 'quiz' ? startQuiz() : go('list')) }}
+                <HomeScreen me={me} meta={meta} list={list} onOpen={openIndustry} onAsk={askIndustry} nextAction={{ text: nextAction.text, onClick: () => (nextAction.target === 'quiz' ? startQuiz() : go('list')) }}
                   onFeature={onFeature} onSeeResult={() => go('result')} setItems={(home) => { patchLocal({ home }); schedule('home', { home }) }} />
               )}
               {screen === 'list' && me && <ListScreen list={list} axes={me.axes} skipped={skipped} failed={listFailed} onOpen={openIndustry} onDiagnose={startQuiz} onRetry={() => setListTry((n) => n + 1)} />}
               {screen === 'detail' && selectedId && (
-                <DetailScreen industryId={selectedId} reloadKey={profileKey} skipped={skipped} you={axes} points={rows ?? []} onError={onError} onDiagnose={startQuiz} />
+                <DetailScreen industryId={selectedId} reloadKey={profileKey} skipped={skipped} you={axes} points={rows ?? []} onError={onError} onDiagnose={startQuiz}
+                  autoQuestion={pendingAsk?.id === selectedId ? pendingAsk?.q : null} onAutoSent={() => setPendingAsk(null)} />
               )}
               {screen === 'settings' && me && <SettingsScreen me={me} onDelete={() => setModal('delete')} onRetake={startQuiz} />}
             </main>
