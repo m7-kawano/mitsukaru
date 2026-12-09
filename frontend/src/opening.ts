@@ -13,9 +13,9 @@ import { motion } from './motion'
 const SEEN_KEY = 'mk_opening_seen'
 export const OPENING_MS = 850
 export const RELEASE_MS = 550
-const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)'
-const EASE_EXPAND = 'cubic-bezier(0.76, 0, 0.24, 1)'
-const BLUE = '#1464c9', DEEP = '#0e4fa1', SKY = '#2eb4f0'
+export const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)'
+export const EASE_EXPAND = 'cubic-bezier(0.76, 0, 0.24, 1)'
+export const BLUE = '#1464c9', DEEP = '#0e4fa1', SKY = '#2eb4f0'
 
 /**
  * 再生するかどうかの判定（ここだけを書き換えれば再生頻度を変えられる）。
@@ -51,7 +51,7 @@ function blobPath(cx: number, cy: number, r: number, seed: number) {
   return d + 'Z'
 }
 
-function layer(W: number, H: number, color: string, opacity: number, blobs: [number, number, number][], seed: number) {
+export function layer(W: number, H: number, color: string, opacity: number, blobs: [number, number, number][], seed: number) {
   const div = document.createElement('div')
   div.style.cssText = 'position:absolute;inset:0;pointer-events:none;will-change:transform,opacity'
   const paths = blobs.map(([x, y, r], i) => `<path d="${blobPath(x, y, r, seed + i)}" fill="${color}" fill-opacity="${opacity}"/>`).join('')

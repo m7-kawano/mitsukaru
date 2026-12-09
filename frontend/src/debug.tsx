@@ -5,7 +5,8 @@
  */
 import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronUp, Play, X } from 'lucide-react'
-import { motion, ms, QuizProgress, RevealOverlay } from './motion'
+import { motion, ms, QuizProgress } from './motion'
+import { playRevealDemo } from './reveal'
 import { ScoreGauge } from './insight'
 import { ValueMap, type MapPoint } from './charts'
 import { Skeleton } from './ui'
@@ -68,7 +69,6 @@ function MockAnswer({ run }: { run: number }) {
 export function DebugPanel({ onClose, onScreenReplay, onToast }: { onClose: () => void; onScreenReplay: () => void; onToast: () => void }) {
   const [open, setOpen] = useState(true)
   const [slow, setSlow] = useState(false)
-  const [reveal, setReveal] = useState(0) // 0=非表示、1以上=再生中
   const [ratio, setRatio] = useState(0)
   const [gaugeKey, setGaugeKey] = useState(1)
   const [aiRun, setAiRun] = useState(0)
@@ -106,7 +106,6 @@ export function DebugPanel({ onClose, onScreenReplay, onToast }: { onClose: () =
 
   return (
     <>
-      {reveal > 0 && <RevealOverlay key={reveal} typeName="成長・挑戦型" topName="ITコンサル・DX支援" score={60} onDone={() => setReveal(0)} />}
       <div className="fixed z-[60] right-2 bottom-24 lg:right-3 lg:bottom-12 w-[min(21rem,calc(100vw-1rem))] rounded-2xl border border-navy-200 bg-white/90 backdrop-blur shadow-lg text-navy-900" role="region" aria-label="アニメーション再生（開発用）">
         <div className="flex items-center gap-1 pl-3 pr-1 py-1">
           <span className="flex-1 text-xs font-bold text-navy-600">アニメ再生（開発用）</span>
@@ -132,7 +131,7 @@ export function DebugPanel({ onClose, onScreenReplay, onToast }: { onClose: () =
               </div>
             </Row>
             <Row label="ファーストビュー・オープニング演出" onPlay={() => playOpening({ force: true, debug: true })} />
-            <Row label="診断後の発表演出" onPlay={() => setReveal((n) => n + 1)} />
+            <Row label="診断後の発表演出（青流体×ファインダー）" onPlay={() => playRevealDemo()} />
             <Row label="進行バー" onPlay={playProgress}>
               <div className="flex items-center gap-2"><QuizProgress ratio={ratio} now={ratio * 8} total={8} valuetext={`${ratio * 100}%`} /><span className="w-12 text-right text-xs tabular-nums text-navy-600">{ratio * 100}%</span></div>
             </Row>

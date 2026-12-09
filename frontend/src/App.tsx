@@ -26,7 +26,8 @@ import {
 import { ChevronDown, } from 'lucide-react'
 import { fmtMetric, TrendChart, ValueMap } from './charts'
 import { AskAI } from './ask'
-import { QuizProgress, RevealOverlay } from './motion'
+import { QuizProgress } from './motion'
+import { beginReveal, isRevealActive } from './reveal'
 import { MitsukaruLogo } from './logo'
 import { DebugPanel, readDebug, setDebug } from './debug'
 import { buildInsight, fitMark, industryTheme, INDUSTRY_ORDER, personType, ScoreGauge, topAnswers } from './insight'
@@ -79,9 +80,6 @@ function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () =>
 }
 
 // ---- 価値観診断 ---------------------------------------------------------
-/** 診断を終えた直後だけ、いちばん近い業界を一瞬大きく見せる */
-let revealPending = false
-
 function QuizScreen(props: {
   meta: Meta; index: number; answers: (number | null)[]
   onAnswer: (i: number, v: number) => void; onBack: () => void; onImport: () => void; onSkip: () => void
@@ -92,11 +90,13 @@ function QuizScreen(props: {
   const isPrefs = index >= total
   const step = Math.min(index + 1, total)
   const [flash, setFlash] = useState<number | null>(null)
+  const finishing = flash !== null && index === total - 1 // 最後の問いに答えた瞬間：進行バーを100%へ
 
   const choose = (v: number) => {
-    if (flash !== null) return // 連打で2問分進まないように
+    if (flash !== null || isRevealActive() || props.submitting) return // 連打で2問分進まないように
     setFlash(v)
-    setTimeout(() => { setFlash(null); onAnswer(index, v) }, 220)
+    // 最後の問いは待たずに発表演出へ（0.15秒以内に青い流体を動かす）
+    setTimeout(() => { setFlash(null); onAnswer(index, v) }, index === total - 1 ? 90 : 220)
   }
 
   // キーボードの1〜5で回答（入力欄やダイアログの中では反応しない）
@@ -114,7 +114,7 @@ function QuizScreen(props: {
     <div className="flex-1 flex flex-col w-full max-w-xl lg:max-w-2xl mx-auto px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-4 lg:justify-start lg:pt-14 lg:pb-12">
       <div className="flex items-center gap-2">
         <button type="button" onClick={onBack} className="size-11 -ml-2 inline-flex items-center justify-center rounded-full hover:bg-navy-50" aria-label="戻る"><ChevronLeft size={24} /></button>
-        <QuizProgress ratio={(isPrefs || props.submitting ? total : Math.min(index, total)) / total} now={isPrefs || props.submitting ? total : index} total={total} valuetext={isPrefs ? 'すべて回答済み' : `${step}/${total}問目`} />
+        <QuizProgress fast={finishing} ratio={(isPrefs || props.submitting || finishing ? total : Math.min(index, total)) / total} now={isPrefs || props.submitting || finishing ? total : index} total={total} valuetext={isPrefs ? 'すべて回答済み' : `${step}/${total}問目`} />
         <span className="text-sm font-bold text-navy-700 w-12 text-right tabular-nums">{isPrefs ? '最後' : `${step} / ${total}`}</span>
       </div>
 
@@ -187,13 +187,9 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
   const type = personType(axes)
   const effects = topAnswers(meta, me.state.answers)
 
-  const top = rows && !rows.noMatch ? rows.items[0] : undefined
-  const [reveal, setReveal] = useState(() => revealPending && !!top)
-  useEffect(() => { revealPending = false }, [])
 
   return (
     <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8">
-      {reveal && top && <RevealOverlay typeName={type.name} topName={top.name} score={top.score} onDone={() => setReveal(false)} />}
       <Card className="p-5 lg:p-7">
         <h2 className="text-3xl lg:text-4xl font-bold text-navy-900 leading-tight">{type.name}</h2>
         <p className="mt-2 text-navy-700 leading-relaxed">{type.comment}</p>
@@ -839,18 +835,22 @@ export default function App() {
 
   const finishQuiz = async (override?: (number | null)[]) => {
     const ans = override ?? draftAnswers
-    if (ans.some((a) => a === null)) return
+    if (ans.some((a) => a === null) || isRevealActive()) return
     setSubmitting(true)
+    const rv = beginReveal() // 保存を待たずに、すぐ青い流体で画面を覆い始める
     try {
       await flush()
       const m = await api.saveDiagnosis({ answers: ans as number[] })
-      // 結果画面を見せる前に業界データも取っておく（演出→結果の順にし、結果が先に見えないようにする）
       let r: IndustryList | null = null
       try { r = await api.getIndustries() } catch { r = null }
+      // 青い流体が画面を完全に覆ってから、裏で結果画面に切り替える（結果が先にチラ見えしない）
+      await rv.covered
       setMe(m); setLocalAxes(null); setList(r)
-      revealPending = true
       go('result')
+      const top = r && !r.noMatch ? r.items[0] : undefined
+      rv.show({ typeName: personType(m.axes).name, topName: top?.name ?? null, score: top?.score ?? null })
     } catch (e) {
+      rv.cancel()
       onError(e)
     } finally {
       setSubmitting(false)
