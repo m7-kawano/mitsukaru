@@ -45,6 +45,8 @@ export function AskAI({ industryId, industryName, companyCount, starters, autoQu
   const first = useRef(true)
   const wrapRef = useRef<HTMLDivElement>(null)
   const autoDone = useRef(false)
+  const autoTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(autoTimer.current), [])
 
   useEffect(() => {
     if (first.current) { first.current = false; return }
@@ -54,7 +56,7 @@ export function AskAI({ industryId, industryName, companyCount, starters, autoQu
   async function send(q: string) {
     q = q.trim().slice(0, MAX_LEN)
     if (!q || busy) return
-    const history: ChatTurn[] = msgs.filter((m) => !m.error).map(({ role, content }) => ({ role, content }))
+    const history: ChatTurn[] = msgs.filter((m) => !m.error).map(({ role, content }) => ({ role, content })).slice(-6)
     setMsgs((m) => [...m, { role: 'user', content: q }]); setText(''); setBusy(true)
     try {
       const [r] = await Promise.all([api.askIndustry(industryId, q, history), new Promise((ok) => setTimeout(ok, 600))])
@@ -70,7 +72,7 @@ export function AskAI({ industryId, industryName, companyCount, starters, autoQu
     autoDone.current = true
     onAutoSent?.()
     // 画面が出そろってから、質問ボックスまでスクロールして送信
-    window.setTimeout(() => {
+    autoTimer.current = window.setTimeout(() => {
       wrapRef.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
       void send(autoQuestion)
     }, 250)

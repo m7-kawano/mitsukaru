@@ -49,6 +49,7 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
     store = store or Store(config.DB_PATH)
     last_purge = {"t": 0.0}
     asks: dict[str, list[float]] = {}  # 利用者ごとの質問時刻（APIの使いすぎ防止。再起動で消える）
+    daily = {"day": "", "n": 0}  # サーバー全体の今日の質問数（再起動で消える）
 
     def purge_if_due() -> None:
         if time.monotonic() - last_purge["t"] > 3600:
@@ -250,7 +251,13 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
         recent = [t for t in asks.get(ctx.uid, []) if now - t < 3600]
         if len(recent) >= config.ASK_PER_HOUR:
             raise error(429, "too_many_asks", "質問が多すぎます。少し時間をおいてから、もう一度お試しください。")
+        today = datetime.now(config.TZ).date().isoformat()
+        if daily["day"] != today:
+            daily["day"], daily["n"] = today, 0
+        if daily["n"] >= config.ASK_PER_DAY:
+            raise error(429, "too_many_asks", "本日の質問の受付は上限に達しました。明日またお試しください。")
         asks[ctx.uid] = recent + [now]
+        daily["n"] += 1
         me = None
         if not ctx.state.skipped:  # 診断結果（スコアだけ。名前などは送らない）をAIに渡す
             axes = axes_of(ctx.state)
@@ -261,6 +268,7 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
         r = ai.answer(i, q, [t.model_dump() for t in body.history], me)
         if r["fellBack"]:  # AIの失敗は利用回数に数えない
             asks[ctx.uid] = recent
+            daily["n"] = max(0, daily["n"] - 1)
         return {**r, "source": ai.SOURCE, "dataMode": cat.mode()}
 
     return app

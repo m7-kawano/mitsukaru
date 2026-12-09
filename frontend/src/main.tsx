@@ -4,7 +4,7 @@ import './index.css'
 import App from './App'
 import { startOpening } from './opening'
 
-startOpening()
+try { startOpening() } catch { document.documentElement.classList.remove('op-on') } // 例外でも白画面にしない
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

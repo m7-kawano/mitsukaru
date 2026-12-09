@@ -91,14 +91,18 @@ function QuizScreen(props: {
   const isPrefs = index >= total
   const step = Math.min(index + 1, total)
   const [flash, setFlash] = useState<number | null>(null)
+  const flashTimer = useRef<number | undefined>(undefined)
   const finishing = flash !== null && index === total - 1 // 最後の問いに答えた瞬間：進行バーを100%へ
 
   const choose = (v: number) => {
     if (flash !== null || isRevealActive() || props.submitting) return // 連打で2問分進まないように
     setFlash(v)
     // 最後の問いは待たずに発表演出へ（0.15秒以内に青い流体を動かす）
-    setTimeout(() => { setFlash(null); onAnswer(index, v) }, index === total - 1 ? 90 : 220)
+    flashTimer.current = window.setTimeout(() => { flashTimer.current = undefined; setFlash(null); onAnswer(index, v) }, index === total - 1 ? 90 : 220)
   }
+  const clearFlash = () => { window.clearTimeout(flashTimer.current); flashTimer.current = undefined }
+  useEffect(() => clearFlash, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const goBack = () => { clearFlash(); setFlash(null); onBack() }
 
   // キーボードの1〜5で回答（入力欄やダイアログの中では反応しない）
   useEffect(() => {
@@ -114,7 +118,7 @@ function QuizScreen(props: {
   return (
     <div className="flex-1 flex flex-col w-full max-w-xl lg:max-w-2xl mx-auto px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-4 lg:justify-start lg:pt-14 lg:pb-12">
       <div className="flex items-center gap-2">
-        <button type="button" onClick={onBack} className="size-11 -ml-2 inline-flex items-center justify-center rounded-full hover:bg-navy-50" aria-label="戻る"><ChevronLeft size={24} /></button>
+        <button type="button" onClick={goBack} className="size-11 -ml-2 inline-flex items-center justify-center rounded-full hover:bg-navy-50" aria-label="戻る"><ChevronLeft size={24} /></button>
         <QuizProgress fast={finishing} ratio={(isPrefs || props.submitting || finishing ? total : Math.min(index, total)) / total} now={isPrefs || props.submitting || finishing ? total : index} total={total} valuetext={isPrefs ? 'すべて回答済み' : `${step}/${total}問目`} />
         <span className="text-sm font-bold text-navy-700 w-12 text-right tabular-nums">{isPrefs ? '最後' : `${step} / ${total}`}</span>
       </div>
@@ -152,7 +156,7 @@ function QuizScreen(props: {
           </div>
           <div className="mt-2 flex items-center justify-between min-h-11">
             {index > 0 ? (
-              <button type="button" onClick={onBack} className="min-h-11 -ml-1 px-1 text-sm font-bold text-navy-600 inline-flex items-center hover:text-navy-900">
+              <button type="button" onClick={goBack} className="min-h-11 -ml-1 px-1 text-sm font-bold text-navy-600 inline-flex items-center hover:text-navy-900">
                 <ChevronLeft size={18} />戻る
               </button>
             ) : <span />}
@@ -190,7 +194,7 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
 
 
   return (
-    <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8">
+    <div className="px-5 pt-5 pb-24 lg:px-8 lg:pt-8">
       <Card className="p-5 lg:p-7">
         <h2 className="text-3xl lg:text-4xl font-bold text-navy-900 leading-tight">{type.name}</h2>
         <p className="mt-2 text-navy-700 leading-relaxed">{type.comment}</p>
@@ -629,9 +633,9 @@ function HomeScreen({ me, meta, list, nextAction, onFeature, onSeeResult, onOpen
   const highlightLoading = !list
   const hasMatch = !skipped && !!list && !list.noMatch
   const asks = hasMatch && top3 ? [
-    { r: top3[0], q: `${top3[0]?.name}の最新トレンドは？` },
-    { r: top3[1], q: `${top3[1]?.name}の今後の課題は？` },
-    { r: top3[2], q: `${top3[2]?.name}の働き方の特徴は？` },
+    { r: top3[0], q: `${top3[0]?.name}は伸びている？` },
+    { r: top3[1], q: `${top3[1]?.name}は安定して働ける？` },
+    { r: top3[2], q: `${top3[2]?.name}はどんな人に向いている？` },
   ].filter((x) => x.r) : []
   const mapPoints = list?.items ?? []
 
@@ -672,14 +676,14 @@ function HomeScreen({ me, meta, list, nextAction, onFeature, onSeeResult, onOpen
       {!skipped && (
         <ul className="mt-4 grid gap-2.5 lg:grid-cols-3" aria-busy={top3 === null} aria-label="相性トップ3の業界">
           {top3 === null && [0, 1, 2].map((i) => <li key={i}><Card className="p-5"><Skeleton lines={3} /></Card></li>)}
-          {top3?.map((r, i) => {
+          {top3?.map((r) => {
             const th = industryTheme(r.id)
-            const best = i === 0 && !list?.noMatch
+            const best = r.rank === 1 && !list?.noMatch
             return (
               <li key={r.id}>
                 <button type="button" onClick={() => onOpen(r.id)} aria-label={`${r.name}の業界紹介を開く`}
                   className={`w-full h-full rounded-2xl border p-5 text-left transition duration-150 hover:-translate-y-0.5 hover:shadow-md hover:shadow-blue-900/10 active:translate-y-0 active:scale-[0.99] ${best ? 'bg-[#F2F8FF] border-[#BDD8FA]' : 'bg-white border-[#dfe8f2] hover:border-navy-300'}`}>
-                  {best && <span className="block mb-1.5 text-[10px] font-bold tracking-[0.12em] text-blue-700">BEST MATCH</span>}
+                  {best && <span className="block mb-1.5 text-xs font-bold text-blue-700">いちばん近い</span>}
                   <span className="flex items-center gap-3">
                     <span className="size-2 rounded-full shrink-0" style={{ background: th.color }} aria-hidden />
                     <span className="flex-1 min-w-0 font-bold text-lg text-navy-900 leading-snug">{r.name}</span>
@@ -870,7 +874,7 @@ export default function App() {
   }, [])
   useEffect(() => { void loadAll() }, [loadAll])
 
-  useEffect(() => { document.title = SCREEN_TITLE[screen] ? `${SCREEN_TITLE[screen]} | ミツカル` : 'ミツカル（プロトタイプ）' }, [screen])
+  useEffect(() => { document.title = SCREEN_TITLE[screen] ? `${SCREEN_TITLE[screen]} | ミツカル` : 'ミツカル' }, [screen])
   // スマホの「戻る」操作（端のスワイプ／戻るボタン）で、アプリの前の画面に戻れるようにする
   const meRef = useRef(me); meRef.current = me
   useEffect(() => {
@@ -879,7 +883,8 @@ export default function App() {
       const t = (e.state as { s?: Screen } | null)?.s
       if (!t) return
       setTerm(null); setModal(null)
-      setScreen(t !== 'welcome' && t !== 'quiz' && !meRef.current?.state.diagnosed ? 'welcome' : t)
+      const diagnosed = !!meRef.current?.state.diagnosed
+      setScreen(t === 'welcome' && diagnosed ? 'home' : t !== 'welcome' && t !== 'quiz' && !diagnosed ? 'welcome' : t)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -945,9 +950,23 @@ export default function App() {
     const rv = beginReveal() // 保存を待たずに、すぐ青い流体で画面を覆い始める
     try {
       await flush()
-      const m = await api.saveDiagnosis({ answers: ans as number[] })
-      let r: IndustryList | null = null
-      try { r = await api.getIndustries() } catch { r = null }
+      const work = (async () => {
+        const m = await api.saveDiagnosis({ answers: ans as number[] })
+        let r: IndustryList | null = null
+        try { r = await api.getIndustries() } catch { r = null }
+        return { m, r }
+      })()
+      work.catch(() => undefined) // 8秒を超えて後から失敗しても未処理にならないように
+      // 保存＋一覧取得が8秒を超えたら、青い幕で固まらないよう演出を外す（結果は届き次第そのまま表示）
+      const res = await Promise.race([work, new Promise<'timeout'>((ok) => setTimeout(() => ok('timeout'), 8000))])
+      if (res === 'timeout') {
+        rv.cancel()
+        const { m, r } = await work
+        setMe(m); setLocalAxes(null); setList(r)
+        go('result')
+        return
+      }
+      const { m, r } = res
       // 青い流体が画面を完全に覆ってから、裏で結果画面に切り替える（結果が先にチラ見えしない）
       await rv.covered
       setMe(m); setLocalAxes(null); setList(r)
@@ -1068,7 +1087,7 @@ export default function App() {
             )}
 
             <main id="main" ref={mainRef} tabIndex={-1} key={`${screen}-${debugTick}`} className="anim-screen flex-1 flex flex-col">
-              {screen === 'welcome' && <WelcomeScreen onStart={startQuiz} onSkip={() => void skipDiagnosis()} />}
+              {screen === 'welcome' && <WelcomeScreen onStart={startQuiz} onSkip={() => (me?.state.diagnosed ? go('list') : void skipDiagnosis())} />}
               {screen === 'quiz' && (
                 <QuizScreen meta={meta} index={quizIndex} answers={draftAnswers}
                   onAnswer={(i, v) => {

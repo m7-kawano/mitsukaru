@@ -91,18 +91,25 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+const TIMEOUT_MS = 25_000, ASK_TIMEOUT_MS = 30_000
+
+async function request<T>(method: string, path: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promise<T> {
   let res: Response
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), timeoutMs) // 応答が来ないとき（Renderの起動待ちなど）に画面が固まらないように
   try {
     res = await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-Mitsukaru-Client': 'web' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: ctl.signal,
     })
   } catch {
+    clearTimeout(timer)
     throw new ApiError(0, 'network', 'サーバーに接続できません。通信環境を確認して、もう一度お試しください。')
   }
+  clearTimeout(timer)
   if (res.status === 204) return undefined as T
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
@@ -131,6 +138,6 @@ export const api = {
   getIndustries: () => request<IndustryList>('GET', '/industries'),
   /** 業界のデータだけを根拠にAIが答える（AIが使えないときはルールベース。どちらかが reply.mode に入る） */
   askIndustry: (id: string, question: string, history: ChatTurn[]) =>
-    request<AskReply>('POST', `/industries/${encodeURIComponent(id)}/ask`, { question, history }),
+    request<AskReply>('POST', `/industries/${encodeURIComponent(id)}/ask`, { question, history }, ASK_TIMEOUT_MS),
   getIndustry: (id: string) => request<IndustryDetail>('GET', `/industries/${encodeURIComponent(id)}`),
 }
