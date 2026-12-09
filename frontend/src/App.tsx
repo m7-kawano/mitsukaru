@@ -26,6 +26,8 @@ import {
 import { ChevronDown, } from 'lucide-react'
 import { fmtMetric, TrendChart, ValueMap } from './charts'
 import { AskAI } from './ask'
+import { QuizProgress, RevealOverlay } from './motion'
+import { DebugPanel, readDebug, setDebug } from './debug'
 import { buildInsight, fitMark, industryTheme, INDUSTRY_ORDER, personType, ScoreGauge, topAnswers } from './insight'
 
 // =====================================================================
@@ -112,9 +114,7 @@ function QuizScreen(props: {
     <div className="flex-1 flex flex-col w-full max-w-xl lg:max-w-2xl mx-auto px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-4 lg:justify-start lg:pt-14 lg:pb-12">
       <div className="flex items-center gap-2">
         <button type="button" onClick={onBack} className="size-11 -ml-2 inline-flex items-center justify-center rounded-full hover:bg-navy-50" aria-label="戻る"><ChevronLeft size={24} /></button>
-        <div className="flex-1 h-2 bg-navy-100 rounded-full overflow-hidden" role="progressbar" aria-label="診断の進み具合" aria-valuetext={isPrefs ? 'すべて回答済み' : `${step}/${total}問目`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={isPrefs || props.submitting ? total : index}>
-          <div className="h-full bg-gradient-to-r from-blue-600 to-sky-500 rounded-full transition-all duration-300" style={{ width: `${((isPrefs || props.submitting ? total : Math.min(index, total)) / total) * 100}%` }} />
-        </div>
+        <QuizProgress ratio={(isPrefs || props.submitting ? total : Math.min(index, total)) / total} now={isPrefs || props.submitting ? total : index} total={total} valuetext={isPrefs ? 'すべて回答済み' : `${step}/${total}問目`} />
         <span className="text-sm font-bold text-navy-700 w-12 text-right tabular-nums">{isPrefs ? '最後' : `${step} / ${total}`}</span>
       </div>
 
@@ -144,7 +144,6 @@ function QuizScreen(props: {
                     {selected && <span className="size-2.5 rounded-full bg-blue-600" />}
                   </span>
                   <span className="flex-1">{label}</span>
-                  <span className={`flex items-end gap-0.5 h-4 ${selected ? 'opacity-100' : 'opacity-70'}`} aria-hidden>{[1,2,3,4,5].map((n) => <i key={n} style={{ height: `${n * 20}%` }} className={`w-1 rounded-sm ${n <= v ? (selected ? 'bg-blue-600' : 'bg-sky-500') : 'bg-navy-200'}`} />)}</span>
                   <kbd className={`hidden lg:inline-flex size-6 items-center justify-center rounded border text-xs font-sans ${selected ? 'border-blue-300 text-blue-700' : 'border-navy-200 text-navy-500'}`}>{v}</kbd>
                 </button>
               )
@@ -190,33 +189,11 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
 
   const top = rows && !rows.noMatch ? rows.items[0] : undefined
   const [reveal, setReveal] = useState(() => revealPending && !!top)
-  const [phase, setPhase] = useState(0)
-  useEffect(() => {
-    revealPending = false
-    if (!reveal) return
-    const t1 = setTimeout(() => setPhase(1), 900)
-    const t2 = setTimeout(() => setReveal(false), 2300)
-    return () => { clearTimeout(t1); clearTimeout(t2) }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { revealPending = false }, [])
 
   return (
     <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8">
-      {reveal && top && (
-        <button type="button" onClick={() => setReveal(false)} aria-label="結果を見る" className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#f5f8fc] px-6 text-center">
-          {phase === 0 ? (
-            <div key="p0" className="anim-fade">
-              <p className="text-sm font-bold text-navy-500">あなたのタイプ</p>
-              <p className="mt-3 text-3xl lg:text-5xl font-bold text-navy-900 leading-snug">{type.name}</p>
-            </div>
-          ) : (
-            <div key="p1" className="anim-fade">
-              <p className="text-sm font-bold text-navy-500">いちばん近い業界</p>
-              <p className="mt-3 text-4xl lg:text-6xl font-bold text-navy-900">{top.name}</p>
-              <p className="mt-3 text-5xl lg:text-6xl font-bold tabular-nums text-blue-600">{top.score}<span className="text-2xl text-navy-500">%</span></p>
-            </div>
-          )}
-        </button>
-      )}
+      {reveal && top && <RevealOverlay typeName={type.name} topName={top.name} score={top.score} onDone={() => setReveal(false)} />}
       <Card className="p-5 lg:p-7">
         <h2 className="text-3xl lg:text-4xl font-bold text-navy-900 leading-tight">{type.name}</h2>
         <p className="mt-2 text-navy-700 leading-relaxed">{type.comment}</p>
@@ -708,6 +685,15 @@ export default function App() {
   const [netError, setNetError] = useState<string | null>(null)
   const [listFailed, setListFailed] = useState(false)
   const [listTry, setListTry] = useState(0)
+  // 開発用のアニメーション再生パネル（?debug=1、または下の出典行を5回タップ）。通常は何も出さない
+  const [debugOn, setDebugOn] = useState(readDebug)
+  const [debugTick, setDebugTick] = useState(0)
+  const tapRef = useRef<{ n: number; t: number }>({ n: 0, t: 0 })
+  const tapFooter = () => {
+    const now = Date.now(), c = tapRef.current
+    c.n = now - c.t < 1500 ? c.n + 1 : 1; c.t = now
+    if (c.n >= 5) { c.n = 0; const on = !debugOn; setDebug(on); setDebugOn(on) }
+  }
   const mainRef = useRef<HTMLElement>(null)
   const firstScreen = useRef(true)
 
@@ -975,7 +961,7 @@ export default function App() {
               </div>
             )}
 
-            <main id="main" ref={mainRef} tabIndex={-1} key={screen} className="anim-screen flex-1 flex flex-col">
+            <main id="main" ref={mainRef} tabIndex={-1} key={`${screen}-${debugTick}`} className="anim-screen flex-1 flex flex-col">
               {screen === 'welcome' && <WelcomeScreen onStart={startQuiz} onSkip={() => void skipDiagnosis()} />}
               {screen === 'quiz' && (
                 <QuizScreen meta={meta} index={quizIndex} answers={draftAnswers}
@@ -1032,7 +1018,7 @@ export default function App() {
                   <div className="flex gap-2 lg:justify-end">{bottomAction}</div>
                 </div>
               )}
-              <p className="bg-navy-50 text-xs text-navy-500 text-center py-1 border-t border-navy-100">出典: 金融庁 EDINET（上場企業の有価証券報告書）</p>
+              <p onClick={tapFooter} className="bg-navy-50 text-xs text-navy-500 text-center py-1 border-t border-navy-100">出典: 金融庁 EDINET（上場企業の有価証券報告書）</p>
               {showNav && (
                 <nav className="lg:hidden bg-white border-t border-navy-100 grid grid-cols-3 pb-[env(safe-area-inset-bottom)]" aria-label="メインメニュー">
                   {navItems.map((n) => (
@@ -1047,6 +1033,8 @@ export default function App() {
             </div>
           </div>
         </div>
+
+        {debugOn && <DebugPanel onClose={() => { setDebug(false); setDebugOn(false) }} onScreenReplay={() => setDebugTick((n) => n + 1)} onToast={() => setToast('テスト表示です')} />}
 
         <Sheet open={modal === 'delete'} onClose={() => setModal(null)} title="データをすべて削除しますか？"
           footer={

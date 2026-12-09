@@ -87,7 +87,7 @@ export function ValueMap({ points, you, activeId }: { points: MapPoint[]; you?: 
         )
       })}
       {you && (
-        <g>
+        <g className="anim-fade">
           <circle cx={x(you.stability)} cy={y(you.growth)} r="12" fill="#fff" stroke="#102138" strokeWidth="2" />
           <circle cx={x(you.stability)} cy={y(you.growth)} r="5" fill="#102138" />
           <text x={x(you.stability)} y={y(you.growth) - 17} fontSize="11" fontWeight="700" textAnchor="middle" fill="#102138" paintOrder="stroke" stroke="#fff" strokeWidth="4">あなた</text>

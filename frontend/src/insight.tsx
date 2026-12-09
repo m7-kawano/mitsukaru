@@ -123,7 +123,7 @@ export function ScoreGauge({ label, value, color }: { label: string; value: numb
         <span className="tabular-nums text-navy-900 text-sm">{value.toFixed(1)}<span className="text-navy-400 font-normal text-xs"> / 5</span></span>
       </p>
       <div className="mt-1 h-2 rounded-full bg-navy-100 overflow-hidden" role="img" aria-label={`${label} 5点満点中${value.toFixed(1)}`}>
-        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
+        <div className="h-full rounded-full gauge-grow" style={{ width: `${pct}%`, background: color }} />
       </div>
     </div>
   )
