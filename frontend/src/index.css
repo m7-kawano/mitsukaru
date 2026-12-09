@@ -64,6 +64,8 @@ main:focus { outline: none; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pop-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes shimmer { 100% { transform: translateX(100%); } }
+@keyframes gauge-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.gauge-grow { transform-origin: left; animation: gauge-grow .5s ease-out; }
 .anim-screen { animation: screen-in .12s ease-out; }
 .anim-sheet { animation: sheet-up .22s ease-out; }
 .anim-fade { animation: fade-in .18s ease-out; }
