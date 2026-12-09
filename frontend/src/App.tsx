@@ -436,7 +436,6 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
         </p>
       )}
 
-      {!skipped && !list?.noMatch && axes && list && list.items.length >= 3 && <CompareTop3 items={list.items.slice(0, 3)} axes={axes} onOpen={onOpen} />}
 
       {/* 並び替え：ワンタップで切り替え */}
       <div className="mt-3 px-5 lg:px-0 flex gap-2 overflow-x-auto no-scrollbar py-0.5" role="group" aria-label="並び替え">
@@ -505,6 +504,9 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
         )})}
       </ul>
       )}
+
+      {/* 6業界を先に見せ、細かく比べたい人向けの表は下に置く */}
+      {!skipped && !list?.noMatch && axes && list && list.items.length >= 3 && <div className="mt-6"><CompareTop3 items={list.items.slice(0, 3)} axes={axes} onOpen={onOpen} /></div>}
     </div>
   )
 }
