@@ -76,7 +76,7 @@ export function AskAI({ industryId, industryName, companyCount, starters }: { in
       </p>
 
       {msgs.length === 0 && (
-        <div className="mt-3 flex flex-col gap-2" role="group" aria-label="質問の例">
+        <div className="mt-3 flex flex-col lg:flex-row lg:flex-wrap gap-2" role="group" aria-label="質問の例">
           {starters.map((s) => (
             <button key={s} type="button" onClick={() => void send(s)} disabled={busy}
               className="min-h-11 px-4 py-2 rounded-2xl border border-blue-200 bg-white text-left text-sm font-bold text-blue-800 hover:bg-blue-50 active:bg-blue-100 disabled:opacity-50">

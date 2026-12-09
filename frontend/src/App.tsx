@@ -210,7 +210,7 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
   const topTheme = top ? industryTheme(top.id) : null
 
   return (
-    <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8 lg:max-w-5xl">
+    <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8">
       <p className="text-sm font-bold text-blue-700">診断結果</p>
       <Card className="mt-2 p-5 lg:p-6 bg-gradient-to-br from-blue-50 via-white to-white border-blue-100">
         <p className="text-xs font-bold text-blue-700 tracking-wide">あなたのタイプ</p>
@@ -348,7 +348,7 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
       {showFit && <p className="mt-2 px-5 lg:px-0 text-xs text-navy-500">◎ あなたの希望に近い　○ やや近い　△ 離れている</p>}
 
       {failed && rows === null ? <ErrorState onRetry={onRetry} /> : (
-      <ul className="mt-3 px-5 lg:px-0 grid grid-cols-1 md:grid-cols-2 gap-3 lg:gap-4" aria-busy={rows === null} aria-label="業界の一覧">
+      <ul className="mt-3 px-5 lg:px-0 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-4" aria-busy={rows === null} aria-label="業界の一覧">
         {rows === null && [0, 1, 2].map((i) => <li key={i}><Card className="p-4"><Skeleton lines={4} /></Card></li>)}
         {rows?.map((r, idx) => {
           const th = industryTheme(r.id)
@@ -448,7 +448,7 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, on
     </Card>
   )
   return (
-    <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8 lg:max-w-5xl">
+    <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8">
       {d.companyCount !== null && <p className="text-xs font-bold text-navy-500 flex items-center gap-1"><Users size={12} />{d.companyCount}社を集計</p>}
       <div className="flex items-start gap-3">
         <span className="size-11 rounded-xl inline-flex items-center justify-center shrink-0 mt-0.5" style={{ background: `${th.color}1a`, color: th.color }} aria-hidden>{th.icon}</span>
@@ -482,7 +482,7 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, on
         </Card>
       )}
 
-      <div className="lg:max-w-2xl"><AskAI key={d.id} industryId={d.id} industryName={d.name} companyCount={d.companyCount} starters={d.ask.starters} /></div>
+      <div><AskAI key={d.id} industryId={d.id} industryName={d.name} companyCount={d.companyCount} starters={d.ask.starters} /></div>
 
       <div className="lg:grid lg:grid-cols-2 lg:gap-x-5 lg:items-start">
       <div>
@@ -591,7 +591,7 @@ function HomeScreen({ me, list, setItems, nextAction, onFeature, onSeeResult, on
   const top3 = list?.items.slice(0, 3) ?? null
 
   return (
-    <div className="px-5 pt-4 pb-6 lg:px-8 lg:pt-8 lg:max-w-3xl">
+    <div className="px-5 pt-4 pb-6 lg:px-8 lg:pt-8">
       <button type="button" onClick={nextAction.onClick} className="w-full text-left rounded-2xl bg-navy-800 text-white p-4 flex items-center gap-3 hover:bg-navy-700 transition active:scale-[0.99]">
         <div className="flex-1">
           <p className="text-xs font-bold text-blue-200">次にやること</p>
@@ -638,7 +638,7 @@ function HomeScreen({ me, list, setItems, nextAction, onFeature, onSeeResult, on
       <h2 className="mt-5 text-xl font-bold text-navy-900">ほかにできること</h2>
       {!editing ? (
         <>
-          <div className="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+          <div className="mt-3 grid grid-cols-1 lg:grid-cols-3 gap-2.5">
             {visible.map(({ id }) => {
               const f = HOME_FEATURES[id]
               return (
@@ -963,7 +963,7 @@ export default function App() {
   if (boot !== 'ready' || !meta) {
     return (
       <div className="min-h-dvh bg-slate-100">
-        <div className="mx-auto w-full max-w-[430px] sm:max-w-[600px] md:max-w-[720px] lg:max-w-[1200px] min-h-dvh bg-white flex flex-col items-center justify-center px-6 text-center">
+        <div className="mx-auto w-full max-w-[430px] sm:max-w-[600px] md:max-w-[720px] lg:max-w-none min-h-dvh bg-white flex flex-col items-center justify-center px-6 text-center">
           <div className="size-14 rounded-2xl bg-navy-800 text-white flex items-center justify-center"><Compass size={30} strokeWidth={1.75} /></div>
           {boot === 'error' ? (
             <>
@@ -983,7 +983,7 @@ export default function App() {
     <TermContext.Provider value={setTerm}>
       <div className="min-h-dvh bg-slate-100 safe-x">
         <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); mainRef.current?.focus() }}>本文へ移動</a>
-        <div className={`mx-auto w-full min-h-dvh bg-white flex sm:shadow-xl sm:shadow-navy-900/5 max-w-[430px] sm:max-w-[600px] md:max-w-[720px] lg:max-w-[1200px]`}>
+        <div className={`mx-auto w-full min-h-dvh bg-white flex sm:shadow-xl sm:shadow-navy-900/5 max-w-[430px] sm:max-w-[600px] md:max-w-[720px] lg:max-w-none`}>
           {showNav && <Sidebar items={navItems} onNav={go} />}
 
           <div className="flex-1 min-w-0 min-h-dvh flex flex-col">
