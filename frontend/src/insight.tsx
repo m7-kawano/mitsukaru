@@ -11,12 +11,12 @@ import { fmtMetric } from './charts'
 export interface Theme { color: string; icon: ReactNode }
 
 const THEMES: Record<string, { color: string; Icon: typeof Building2 }> = {
-  it_consulting: { color: '#6366f1', Icon: Briefcase },
-  it_web_saas: { color: '#0ea5e9', Icon: Cloud },
-  it_infra: { color: '#0d9488', Icon: Network },
-  it_sier: { color: '#d97706', Icon: Blocks },
-  entertainment: { color: '#db2777', Icon: Clapperboard },
-  game: { color: '#7c3aed', Icon: Gamepad2 },
+  it_consulting: { color: '#6b6f9c', Icon: Briefcase },
+  it_web_saas: { color: '#4f7f9a', Icon: Cloud },
+  it_infra: { color: '#4b8077', Icon: Network },
+  it_sier: { color: '#a8793f', Icon: Blocks },
+  entertainment: { color: '#a85a73', Icon: Clapperboard },
+  game: { color: '#7a6a9e', Icon: Gamepad2 },
 }
 
 export function industryTheme(id: string, size = 20): Theme {

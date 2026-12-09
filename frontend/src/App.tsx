@@ -56,10 +56,10 @@ function SourceNote({ mode, className = '' }: { mode?: DataMode; className?: str
 // ---- はじめの画面 -------------------------------------------------------
 function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
   return (
-    <div className="flex-1 flex flex-col px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pt-16 lg:pt-20 bg-gradient-to-b from-blue-50/70 via-white to-white">
+    <div className="flex-1 flex flex-col px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pt-16 lg:pt-20 ">
       <div className="flex-1 flex flex-col w-full max-w-md mx-auto">
       <div className="flex-1 flex flex-col items-center justify-center text-center">
-        <div className="size-16 rounded-2xl bg-navy-800 text-white flex items-center justify-center mb-6 shadow-lg shadow-navy-800/20"><Compass size={34} strokeWidth={1.75} /></div>
+        <div className="size-16 rounded-full bg-[#18181b] text-white flex items-center justify-center mb-6"><Compass size={34} strokeWidth={1.75} /></div>
         <p className="text-sm font-bold text-blue-700 tracking-widest">MITSUKARU</p>
         <h1 className="text-4xl font-bold text-navy-900 mt-1">ミツカル</h1>
         <p className="text-xl font-bold text-navy-800 mt-4 leading-relaxed">自分に合う業界を、<br />根拠つきで。</p>
@@ -70,7 +70,7 @@ function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () =>
             [<ShieldCheck key="i" size={20} />, '金融庁 EDINETの公開データをもとに集計'],
           ] as [ReactNode, string][]).map(([icon, text], i) => (
             <li key={i} className="flex items-center gap-3 text-navy-700">
-              <span className="size-9 rounded-full bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">{icon}</span>
+              <span className="size-9 rounded-full border border-navy-200 bg-white text-navy-700 flex items-center justify-center shrink-0">{icon}</span>
               <span className="font-bold">{text}</span>
             </li>
           ))}
@@ -122,8 +122,8 @@ function QuizScreen(props: {
     <div className="flex-1 flex flex-col w-full max-w-xl lg:max-w-2xl mx-auto px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-4 lg:justify-start lg:pt-14 lg:pb-12">
       <div className="flex items-center gap-2">
         <button type="button" onClick={onBack} className="size-11 -ml-2 inline-flex items-center justify-center rounded-full hover:bg-navy-50" aria-label="戻る"><ChevronLeft size={24} /></button>
-        <div className="flex-1 h-2 bg-navy-100 rounded-full overflow-hidden" role="progressbar" aria-label="診断の進み具合" aria-valuetext={isPrefs ? 'すべて回答済み' : `${step}/${total}問目`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={isPrefs ? total : step}>
-          <div className="h-full bg-blue-600 rounded-full transition-all duration-300" style={{ width: `${((isPrefs ? total : step) / total) * 100}%` }} />
+        <div className="flex-1 h-2 bg-navy-100 rounded-full overflow-hidden" role="progressbar" aria-label="診断の進み具合" aria-valuetext={isPrefs ? 'すべて回答済み' : `${step}/${total}問目`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={isPrefs || props.submitting ? total : index}>
+          <div className="h-full bg-blue-600 rounded-full transition-all duration-300" style={{ width: `${((isPrefs || props.submitting ? total : Math.min(index, total)) / total) * 100}%` }} />
         </div>
         <span className="text-sm font-bold text-navy-700 w-12 text-right tabular-nums">{isPrefs ? '最後' : `${step}/${total}`}</span>
       </div>
@@ -215,37 +215,46 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
   }, [top?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const insight = top && topDetail && topDetail.id === top.id ? buildInsight(topDetail, axes) : null
   const topTheme = top ? industryTheme(top.id) : null
-  const [reveal, setReveal] = useState(revealPending)
+  const [reveal, setReveal] = useState(() => revealPending && !!top)
+  const [phase, setPhase] = useState(0)
   useEffect(() => {
-    if (!reveal) return
-    if (rows && !top) { revealPending = false; setReveal(false); return } // 「近い業界なし」のときは出さない
-    if (!top) return
     revealPending = false
-    const t = setTimeout(() => setReveal(false), 1900)
-    return () => clearTimeout(t)
-  }, [reveal, top?.id, rows]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!reveal) return
+    const t1 = setTimeout(() => setPhase(1), 900)
+    const t2 = setTimeout(() => setReveal(false), 2300)
+    return () => { clearTimeout(t1); clearTimeout(t2) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8">
-      {reveal && top && topTheme && (
-        <button type="button" onClick={() => setReveal(false)} aria-label="結果を見る" className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white/95 backdrop-blur-sm animate-[fade-in_.3s_ease-out]">
-          <p className="text-sm font-bold text-navy-500">あなたにいちばん近い業界は</p>
-          <p className="mt-3 text-4xl lg:text-6xl font-bold animate-[pop-in_.6s_ease-out]" style={{ color: topTheme.color }}>{top.name}</p>
-          <p className="mt-3 text-2xl font-bold text-navy-800">相性 {top.score}%</p>
-          <p className="mt-8 text-xs text-navy-400">タップでスキップ</p>
+      {reveal && top && (
+        <button type="button" onClick={() => setReveal(false)} aria-label="結果を見る" className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#f6f5f1] px-6 text-center">
+          {phase === 0 ? (
+            <div key="p0" className="anim-fade">
+              <p className="text-sm font-bold text-navy-500 tracking-widest">YOUR TYPE</p>
+              <p className="mt-3 text-3xl lg:text-5xl font-bold text-navy-900 leading-snug">{type.name}</p>
+            </div>
+          ) : (
+            <div key="p1" className="anim-fade">
+              <p className="text-sm font-bold text-navy-500 tracking-widest">BEST MATCH</p>
+              <p className="mt-3 text-4xl lg:text-6xl font-bold text-navy-900">{top.name}</p>
+              <p className="mt-3 text-5xl lg:text-6xl font-bold tabular-nums text-blue-700">{top.score}<span className="text-2xl text-navy-500">%</span></p>
+            </div>
+          )}
+          <p className="absolute bottom-10 text-xs text-navy-400">タップでスキップ</p>
         </button>
       )}
       <p className="text-sm font-bold text-blue-700">診断結果</p>
-      <Card className="mt-2 p-5 lg:p-6 bg-gradient-to-br from-blue-50 via-white to-white border-blue-100">
-        <p className="text-xs font-bold text-blue-700 tracking-wide">あなたのタイプ</p>
+      <Card className="mt-2 p-5 lg:p-7">
+        <p className="text-xs font-bold text-navy-500 tracking-widest">YOUR TYPE</p>
         <h2 className="mt-1 text-3xl lg:text-4xl font-bold text-navy-900 leading-tight">{type.name}</h2>
         <p className="mt-2 text-navy-700 leading-relaxed">{type.comment}</p>
         {effects.length > 0 && (
           <div className="mt-3">
             <p className="text-xs font-bold text-navy-500">この結果に強く効いた回答</p>
-            <ul className="mt-1.5 flex flex-wrap gap-1.5">
+            <ul className="mt-1.5 text-sm text-navy-800 space-y-0.5">
               {effects.map((e) => (
-                <li key={e.label} className="text-sm font-bold text-blue-800 bg-blue-100/70 rounded-full px-3 py-1">{e.label}：{e.value}</li>
+                <li key={e.label}>・{e.label}：<b>{e.value}</b></li>
               ))}
             </ul>
           </div>
@@ -269,16 +278,16 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
           </Card>
 
           {top && insight && topTheme && (
-            <Card className="mt-4 p-4 border-l-4" style={{ borderLeftColor: topTheme.color }}>
+            <Card className="mt-4 p-5">
               <p className="text-xs font-bold text-navy-500">あなたの答え → いちばん近い業界</p>
               <p className="mt-1 text-lg font-bold text-navy-900 flex items-center gap-2">
-                <span className="size-8 rounded-lg inline-flex items-center justify-center shrink-0" style={{ background: `${topTheme.color}1a`, color: topTheme.color }}>{industryTheme(top.id, 18).icon}</span>
+                <span className="size-2.5 rounded-full shrink-0" style={{ background: topTheme.color }} aria-hidden />
                 {top.name}
               </p>
               <p className="mt-2 text-navy-800 leading-relaxed">{insight.lead}</p>
               {insight.facts.length > 0 && (
                 <ul className="mt-2 space-y-1 text-sm text-navy-700">
-                  {insight.facts.map((f) => <li key={f} className="flex gap-2"><span className="mt-2 size-1.5 rounded-full bg-blue-500 shrink-0" aria-hidden />{f}</li>)}
+                  {insight.facts.map((f) => <li key={f} className="flex gap-2"><span className="mt-2.5 size-1 rounded-full bg-navy-500 shrink-0" aria-hidden />{f}</li>)}
                 </ul>
               )}
             </Card>
@@ -362,7 +371,7 @@ function CompareTop3({ items, axes, onOpen }: { items: IndustryList['items']; ax
                 return (
                   <th key={i.id} className="pb-2 px-1 align-bottom text-left">
                     <button type="button" onClick={() => onOpen(i.id)} className="text-left font-bold text-navy-900 leading-snug hover:underline">
-                      <span className="block h-1 rounded-full mb-1.5" style={{ background: th.color }} aria-hidden />{i.name}
+                      <span className="inline-block size-2 rounded-full mr-1.5" style={{ background: th.color }} aria-hidden />{i.name}
                     </button>
                   </th>
                 )
@@ -418,7 +427,7 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
         <SourceNote mode={list?.dataMode} className="mt-1" />
       </div>
       {skipped && (
-        <div className="mx-5 lg:mx-0 mt-3 rounded-2xl bg-blue-50 border border-blue-100 p-4 flex flex-col min-[400px]:flex-row min-[400px]:items-center gap-3">
+        <div className="mx-5 lg:mx-0 mt-3 rounded-2xl bg-white border border-[#e7e5e0] p-4 flex flex-col min-[400px]:flex-row min-[400px]:items-center gap-3">
           <p className="flex-1 text-sm text-navy-800">診断をスキップしているため、相性スコアは表示していません。</p>
           <Btn onClick={onDiagnose} className="shrink-0">診断する（約1分）</Btn>
         </div>
@@ -439,8 +448,7 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
 
       {/* 並び替え：ワンタップで切り替え */}
       <div className="mt-3 px-5 lg:px-0 flex gap-2 overflow-x-auto no-scrollbar py-0.5" role="group" aria-label="並び替え">
-        <Chip active={sort === 'match' && !skipped} onClick={() => (skipped ? onDiagnose() : setSort('match'))}>相性順（診断後）</Chip>
-        <Chip active={sort === 'all'} onClick={() => setSort('all')}>すべて</Chip>
+        <Chip active={sort === 'match' && !skipped} onClick={() => (skipped ? onDiagnose() : setSort('match'))}>相性順</Chip>
         <Chip active={sort === 'stability'} onClick={() => setSort('stability')}>安定性が高い順</Chip>
         <Chip active={sort === 'growth'} onClick={() => setSort('growth')}>成長性が高い順</Chip>
       </div>
@@ -449,56 +457,39 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
       {failed && rows === null ? <ErrorState onRetry={onRetry} /> : (
       <ul className="mt-3 px-5 lg:px-0 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-4" aria-busy={rows === null} aria-label="業界の一覧">
         {rows === null && [0, 1, 2].map((i) => <li key={i}><Card className="p-4"><Skeleton lines={4} /></Card></li>)}
-        {rows?.map((r, idx) => {
+        {rows?.map((r) => {
           const th = industryTheme(r.id)
           const best = r.rank === 1 && r.score !== null && !list?.noMatch
           return (
-          <li key={r.id} className="anim-pop" style={{ animationDelay: `${Math.min(idx, 5) * 40}ms`, animationFillMode: 'backwards' }}>
+          <li key={r.id}>
             {/* カード全体をタップできる。見出しの中のボタンが「リンク」になるので、読み上げでも業界名で探せる */}
-            <Card className="relative h-full overflow-hidden p-4 pt-5 transition hover:shadow-md active:bg-navy-50/60 focus-within:ring-2 focus-within:ring-blue-600"
-              >
-              <span className="absolute inset-x-0 top-0 h-1" style={{ background: th.color }} aria-hidden />
-              {best && <span className="absolute inset-0 rounded-2xl border-2 pointer-events-none" style={{ borderColor: th.color, background: `${th.color}0d` }} aria-hidden />}
-              <div className="relative flex items-start gap-3">
-                <span className="size-11 rounded-xl inline-flex items-center justify-center shrink-0" style={{ background: `${th.color}1a`, color: th.color }} aria-hidden>{th.icon}</span>
+            <Card className={`relative h-full p-5 transition hover:border-navy-300 focus-within:ring-2 focus-within:ring-blue-600 ${best ? 'border-[#18181b] ring-1 ring-[#18181b]' : ''}`}>
+              <div className="flex items-start gap-3">
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-bold text-navy-500 flex items-center gap-1 flex-wrap">
-                    {r.companyCount !== null && <><Users size={12} />{r.companyCount}社を集計</>}
-                    {best ? (
-                      <span className="ml-1 rounded-full px-2 py-0.5 text-white" style={{ background: th.color }}>{r.tie ? '同着1位・いちばん近い' : 'いちばん近い'}</span>
-                    ) : r.rank !== null && !list?.noMatch && (
-                      <span className="ml-1 rounded-full px-2 py-0.5 text-navy-700 bg-navy-50">{r.tie ? `同着${r.rank}位` : `${r.rank}位`}</span>
-                    )}
+                  <p className="text-xs font-bold text-navy-500 flex items-center gap-2 flex-wrap">
+                    <span className="size-2 rounded-full" style={{ background: th.color }} aria-hidden />
+                    {best ? <span className="tracking-widest text-blue-700">{r.tie ? '同着1位' : 'BEST MATCH'}</span>
+                      : r.rank !== null && !list?.noMatch ? <span>{r.tie ? `同着${r.rank}位` : `${r.rank}位`}</span> : null}
+                    {r.companyCount !== null && <span className="font-normal">{r.companyCount}社を集計</span>}
                   </p>
-                  <h3 className="mt-0.5 text-lg font-bold text-navy-900 leading-snug">
+                  <h3 className="mt-1 text-xl font-bold text-navy-900 leading-snug">
                     <button type="button" onClick={() => onOpen(r.id)} className="text-left after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none">{r.name}</button>
                   </h3>
                 </div>
                 {r.score !== null && (
-                  <div className="text-right shrink-0">
-                    <p className="text-xs font-bold text-navy-500">相性</p>
-                    <p className="text-2xl font-bold tabular-nums leading-none" style={{ color: th.color }}>{r.score}<span className="text-sm">%</span></p>
-                  </div>
+                  <p className="shrink-0 text-right text-4xl font-bold tabular-nums leading-none text-navy-900">{r.score}<span className="text-base text-navy-500 font-medium">%</span></p>
                 )}
               </div>
-              <p className="relative mt-3 text-[15px] font-bold text-navy-900 leading-relaxed">{r.feature}</p>
-              <div className="relative mt-3 grid grid-cols-2 gap-3">
-                <ScoreGauge label="安定性" value={r.stability} color={th.color} />
-                <ScoreGauge label="成長性" value={r.growth} color={th.color} />
+              <p className="mt-3 text-[15px] text-navy-800 leading-relaxed">{r.feature}</p>
+              <div className="mt-4 grid grid-cols-2 gap-4">
+                <ScoreGauge label="安定性" value={r.stability} color="#2b4c7e" />
+                <ScoreGauge label="成長性" value={r.growth} color="#2b4c7e" />
               </div>
               {showFit && axes && (() => {
                 const g = gapNote(r, axes)
-                return <p className={`relative mt-3 text-sm rounded-lg border px-3 py-1.5 ${g.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}><b>{g.ok ? '合う点' : 'ここがズレる'}</b>：{g.text}</p>
+                return <p className="mt-3 text-sm text-navy-700"><b className={g.ok ? 'text-blue-700' : 'text-[#9a5a1f]'}>{g.ok ? '合う点' : 'ここがズレる'}</b>　{g.text}</p>
               })()}
-              <div className="relative mt-3 flex flex-wrap items-center gap-1.5">
-                {showFit && axes && (
-                  <span className="text-xs font-bold rounded-md px-2 py-0.5 border" style={{ color: th.color, borderColor: `${th.color}55`, background: `${th.color}12` }}>
-                    安定性{fitMark(r.stability - axes.stability)} / 成長性{fitMark(r.growth - axes.growth)}
-                  </span>
-                )}
-                {r.tags.map((t) => <Tag key={t}>{t}</Tag>)}
-              </div>
-              <p className="relative mt-3 text-sm font-bold text-blue-700 inline-flex items-center" aria-hidden>業界紹介を見る<ChevronRight size={18} /></p>
+              <p className="mt-3 text-sm font-bold text-blue-700 inline-flex items-center" aria-hidden>業界紹介を見る<ChevronRight size={18} /></p>
             </Card>
           </li>
         )})}
@@ -545,7 +536,6 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, on
   if (!d) return <div className="px-5 pt-6 space-y-4" aria-busy><Skeleton lines={3} /><Card className="p-4"><Skeleton lines={7} /></Card></div>
   const m = d.match
   const hasMetrics = d.metrics.length > 0
-  const th = industryTheme(d.id)
   const insight = m && !skipped && you ? buildInsight(d, you) : null
   const trendCard = (
     <Card className="mt-4 p-4">
@@ -557,30 +547,29 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, on
     <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8">
       {d.companyCount !== null && <p className="text-xs font-bold text-navy-500 flex items-center gap-1"><Users size={12} />{d.companyCount}社を集計</p>}
       <div className="flex items-start gap-3">
-        <span className="size-11 rounded-xl inline-flex items-center justify-center shrink-0 mt-0.5" style={{ background: `${th.color}1a`, color: th.color }} aria-hidden>{th.icon}</span>
-        <h2 className="flex-1 text-2xl font-bold text-navy-900 leading-snug">{d.name}</h2>
+        <h2 className="flex-1 text-3xl lg:text-4xl font-bold text-navy-900 leading-snug">{d.name}</h2>
         {m && (
           <div className="text-right shrink-0">
             <p className="text-xs font-bold text-navy-500"><Term k="相性スコア">相性</Term></p>
-            <p className="text-3xl font-bold tabular-nums leading-none" style={{ color: th.color }}>{m.score}<span className="text-base">%</span></p>
+            <p className="text-5xl lg:text-6xl font-bold tabular-nums leading-none text-navy-900">{m.score}<span className="text-xl text-navy-500 font-medium">%</span></p>
           </div>
         )}
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">{d.tags.map((t) => <Tag key={t}>{t}</Tag>)}</div>
 
       {insight && (
-        <Card className="mt-4 p-4 border-l-4" style={{ borderLeftColor: th.color }}>
+        <Card className="mt-4 p-5">
           <p className="text-xs font-bold text-navy-500">あなたの答え → {d.name}</p>
           <p className="mt-1 font-bold text-navy-900 leading-relaxed">{insight.lead}</p>
           {insight.facts.length > 0 && (
             <ul className="mt-2 space-y-1 text-sm text-navy-700">
-              {insight.facts.map((f) => <li key={f} className="flex gap-2"><span className="mt-2 size-1.5 rounded-full bg-blue-500 shrink-0" aria-hidden />{f}</li>)}
+              {insight.facts.map((f) => <li key={f} className="flex gap-2"><span className="mt-2.5 size-1 rounded-full bg-navy-500 shrink-0" aria-hidden />{f}</li>)}
             </ul>
           )}
           <ul className="mt-3 flex flex-col gap-1.5">
             {insight.points.map((p) => (
-              <li key={p.label} className={`text-sm rounded-lg border px-3 py-1.5 ${p.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
-                <b>{p.ok ? '合う点' : 'ズレる点'}</b>：{p.text}
+              <li key={p.label} className="text-sm text-navy-700">
+                <b className={p.ok ? 'text-blue-700' : 'text-[#9a5a1f]'}>{p.ok ? '合う点' : 'ズレる点'}</b>　{p.text}
               </li>
             ))}
           </ul>
@@ -637,7 +626,7 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, on
       </Card>
 
       {skipped && (
-        <Card className="mt-4 p-4 bg-blue-50 border-blue-100">
+        <Card className="mt-4 p-4">
           <h3 className="font-bold text-navy-900">あなたの希望との差</h3>
           <p className="mt-1 text-sm text-navy-800">診断（約1分）すると、あなたの希望とこの業界の違いが見られます。</p>
           <Btn className="mt-3 w-full" onClick={onDiagnose}>診断する</Btn>
@@ -679,6 +668,8 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, on
 }
 
 // ---- ホーム -------------------------------------------------------------
+const factCache = new Map<string, string>()
+
 function HomeScreen({ me, list, setItems, nextAction, onFeature, onSeeResult, onOpen }: {
   me: Me; list: IndustryList | null; setItems: (v: HomeItem[]) => void
   nextAction: { text: string; onClick: () => void }; onFeature: (id: FeatureId) => void; onSeeResult: () => void; onOpen: (id: string) => void
@@ -695,26 +686,55 @@ function HomeScreen({ me, list, setItems, nextAction, onFeature, onSeeResult, on
   }
   const visible = items.filter((x) => x.visible)
   const top3 = list?.items.slice(0, 3) ?? null
+  // ヒーロー用：いちばん近い業界のEDINETデータから一言ファクトを作る（取得済みは使い回してチラつかせない）
+  const heroTop = list && !list.noMatch ? list.items[0] : null
+  const [heroFact, setHeroFact] = useState<string | null>(() => (heroTop ? factCache.get(heroTop.id) ?? null : null))
+  useEffect(() => {
+    if (!heroTop) return
+    const cached = factCache.get(heroTop.id)
+    if (cached !== undefined) { setHeroFact(cached); return }
+    let alive = true
+    api.getIndustry(heroTop.id).then((d) => {
+      const f = buildInsight(d, me.axes).facts[0] ?? ''
+      factCache.set(heroTop.id, f)
+      if (alive) setHeroFact(f)
+    }).catch(() => undefined)
+    return () => { alive = false }
+  }, [heroTop?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="px-5 pt-4 pb-6 lg:px-8 lg:pt-8">
-      <button type="button" onClick={nextAction.onClick} className="w-full text-left rounded-2xl bg-navy-800 text-white p-4 flex items-center gap-3 hover:bg-navy-700 transition active:scale-[0.99]">
-        <div className="flex-1">
-          <p className="text-xs font-bold text-blue-200">次にやること</p>
-          <p className="mt-1 font-bold leading-snug">{nextAction.text}</p>
-        </div>
-        <span className="size-10 rounded-full bg-white/10 flex items-center justify-center shrink-0"><ArrowRight size={20} /></span>
-      </button>
-
       {skipped ? (
-        <p className="mt-3 text-sm text-navy-600">診断をスキップしています。診断すると、相性の高い順に業界が並びます。</p>
+        <section className="rounded-3xl bg-white border border-[#e7e5e0] p-6 lg:p-10">
+          <p className="text-xs font-bold text-navy-500 tracking-widest">MITSUKARU</p>
+          <h2 className="mt-3 text-3xl lg:text-5xl font-bold text-navy-900 leading-tight">8問・約1分で、<br />自分に合う業界が見つかる。</h2>
+          <p className="mt-3 text-navy-600 leading-relaxed">金融庁EDINETの公的データと、あなたの価値観を照らし合わせます。</p>
+          <Btn className="mt-6 px-8" onClick={nextAction.onClick}>診断をはじめる<ArrowRight size={18} /></Btn>
+        </section>
       ) : (
-        <>
-          <button type="button" onClick={onSeeResult} className="mt-3 w-full min-h-11 text-left text-sm text-navy-600 flex items-center gap-1 hover:text-navy-900">
-            <span>あなたのタイプ：<b className="text-navy-800">{personType(me.axes).name}</b>（安定性 {me.axes.stability}・成長性 {me.axes.growth}）</span><ChevronRight size={16} className="ml-auto shrink-0" />
+        <section className="rounded-3xl bg-white border border-[#e7e5e0] p-6 lg:p-10">
+          <p className="text-xs font-bold text-navy-500 tracking-widest">YOUR TYPE</p>
+          <button type="button" onClick={onSeeResult} className="mt-2 text-left block">
+            <span className="block text-2xl lg:text-4xl font-bold text-navy-900 leading-snug">{personType(me.axes).name}</span>
+            <span className="block mt-1 text-sm text-navy-500">安定性 {me.axes.stability}・成長性 {me.axes.growth}　診断結果を見る →</span>
           </button>
+          {heroTop ? (
+            <div className="mt-6 pt-6 border-t border-[#e7e5e0] flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-blue-700 tracking-widest">BEST MATCH</p>
+                <button type="button" onClick={() => onOpen(heroTop.id)} className="mt-1 text-left text-3xl lg:text-4xl font-bold text-navy-900 hover:underline underline-offset-4">{heroTop.name}</button>
+                {heroFact && <p className="mt-2 text-navy-700 leading-relaxed">{heroFact}</p>}
+              </div>
+              {heroTop.score !== null && <p className="shrink-0 text-6xl lg:text-7xl font-bold tabular-nums leading-none text-navy-900">{heroTop.score}<span className="text-2xl text-navy-500 font-medium">%</span></p>}
+            </div>
+          ) : <div className="mt-6 pt-6 border-t border-[#e7e5e0]"><Skeleton lines={2} /></div>}
+          <Btn className="mt-6 px-8" onClick={nextAction.onClick}>相性の高い業界を見る<ArrowRight size={18} /></Btn>
+        </section>
+      )}
 
-          <h2 className="mt-3 text-xl font-bold text-navy-900">{list?.noMatch ? 'まだ近い業界（目安）' : 'あなたに近い業界 トップ3'}</h2>
+      {!skipped && (
+        <>
+          <h2 className="mt-8 text-xl font-bold text-navy-900">{list?.noMatch ? 'まだ近い業界（目安）' : 'あなたに近い業界 トップ3'}</h2>
           <ul className="mt-3 grid gap-2.5 lg:grid-cols-3" aria-busy={top3 === null} aria-label="相性トップ3の業界">
             {top3 === null && [0, 1, 2].map((i) => <li key={i}><Card className="p-4"><Skeleton lines={2} /></Card></li>)}
             {top3?.map((r) => {
@@ -722,15 +742,13 @@ function HomeScreen({ me, list, setItems, nextAction, onFeature, onSeeResult, on
               return (
                 <li key={r.id}>
                   <button type="button" onClick={() => onOpen(r.id)}
-                    className="relative w-full h-full overflow-hidden rounded-2xl border border-navy-100 bg-white p-3.5 pt-4 text-left hover:shadow-md transition active:scale-[0.99]">
-                    <span className="absolute inset-x-0 top-0 h-1" style={{ background: th.color }} aria-hidden />
-                    <span className="flex items-center gap-3 lg:flex-col lg:items-start">
-                      <span className="size-10 rounded-xl inline-flex items-center justify-center shrink-0" style={{ background: `${th.color}1a`, color: th.color }} aria-hidden>{th.icon}</span>
+                    className="w-full h-full rounded-2xl border border-[#e7e5e0] bg-white p-4 text-left hover:border-navy-300 transition active:scale-[0.99]">
+                    <span className="flex items-center gap-3">
                       <span className="flex-1 min-w-0">
-                        <span className="block text-xs font-bold text-navy-500">{r.rank !== null && !list?.noMatch ? (r.tie ? `同着${r.rank}位` : `${r.rank}位`) : ''}</span>
-                        <span className="block font-bold text-navy-900 leading-snug">{r.name}</span>
+                        <span className="flex items-center gap-2 text-xs font-bold text-navy-500"><span className="size-2 rounded-full" style={{ background: th.color }} aria-hidden />{r.rank !== null && !list?.noMatch ? (r.tie ? `同着${r.rank}位` : `${r.rank}位`) : ''}</span>
+                        <span className="block mt-0.5 font-bold text-navy-900 leading-snug">{r.name}</span>
                       </span>
-                      {r.score !== null && <span className="text-right lg:text-left shrink-0 lg:flex lg:items-baseline lg:gap-1"><span className="block text-xs font-bold text-navy-500">相性</span><span className="block text-xl font-bold tabular-nums leading-none" style={{ color: th.color }}>{r.score}<span className="text-xs">%</span></span></span>}
+                      {r.score !== null && <span className="shrink-0 text-3xl font-bold tabular-nums leading-none text-navy-900">{r.score}<span className="text-sm text-navy-500 font-medium">%</span></span>}
                       <ChevronRight size={18} className="text-navy-400 shrink-0 lg:hidden" />
                     </span>
                   </button>
@@ -741,7 +759,7 @@ function HomeScreen({ me, list, setItems, nextAction, onFeature, onSeeResult, on
         </>
       )}
 
-      <h2 className="mt-5 text-xl font-bold text-navy-900">ほかにできること</h2>
+      <h2 className="mt-8 text-xl font-bold text-navy-900">ほかにできること</h2>
       {!editing ? (
         <>
           <div className="mt-3 grid grid-cols-1 lg:grid-cols-3 gap-2.5">
@@ -750,7 +768,7 @@ function HomeScreen({ me, list, setItems, nextAction, onFeature, onSeeResult, on
               return (
                 <button key={id} type="button" onClick={() => onFeature(id)}
                   className="w-full min-h-16 rounded-2xl border border-navy-100 bg-white px-4 py-3 flex items-center gap-3 text-left hover:bg-navy-50 transition active:scale-[0.99]">
-                  <span className="size-11 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">{f.icon}</span>
+                  <span className="size-11 rounded-xl bg-navy-50 text-navy-700 flex items-center justify-center shrink-0">{f.icon}</span>
                   <span className="flex-1">
                     <span className="block font-bold text-navy-900">{f.label}</span>
                     <span className="block text-xs text-navy-500">{f.desc}</span>
@@ -982,13 +1000,17 @@ export default function App() {
     go('quiz')
   }
 
-  const finishQuiz = async () => {
-    if (draftAnswers.some((a) => a === null)) return
+  const finishQuiz = async (override?: (number | null)[]) => {
+    const ans = override ?? draftAnswers
+    if (ans.some((a) => a === null)) return
     setSubmitting(true)
     try {
       await flush()
-      const m = await api.saveDiagnosis({ answers: draftAnswers as number[] })
-      setMe(m); setLocalAxes(null); setList(null)
+      const m = await api.saveDiagnosis({ answers: ans as number[] })
+      // 結果画面を見せる前に業界データも取っておく（演出→結果の順にし、結果が先に見えないようにする）
+      let r: IndustryList | null = null
+      try { r = await api.getIndustries() } catch { r = null }
+      setMe(m); setLocalAxes(null); setList(r)
       revealPending = true
       go('result')
     } catch (e) {
@@ -1044,7 +1066,7 @@ export default function App() {
   // ---- 画面下部の固定アクション（親指が届く位置に、その画面で一番使う操作を置く） ----
   let bottomAction: ReactNode = null
   if (screen === 'quiz' && meta && quizIndex >= meta.questions.length) {
-    bottomAction = <Btn className="flex-1 lg:hidden text-lg min-h-14" disabled={submitting} onClick={finishQuiz}>{submitting ? '保存しています…' : '診断結果を見る'}<ArrowRight size={20} /></Btn>
+    bottomAction = <Btn className="flex-1 lg:hidden text-lg min-h-14" disabled={submitting} onClick={() => void finishQuiz()}>{submitting ? '保存しています…' : '診断結果を見る'}<ArrowRight size={20} /></Btn>
   }
   if (screen === 'result') {
     bottomAction = <Btn className="flex-1 lg:flex-none lg:px-10" onClick={() => go('list')}>合いそうな業界を見る<ArrowRight size={18} /></Btn>
@@ -1071,7 +1093,7 @@ export default function App() {
     return (
       <div className="min-h-dvh bg-slate-100">
         <div className="mx-auto w-full max-w-[430px] sm:max-w-[600px] md:max-w-[720px] lg:max-w-none min-h-dvh bg-white flex flex-col items-center justify-center px-6 text-center">
-          <div className="size-14 rounded-2xl bg-navy-800 text-white flex items-center justify-center"><Compass size={30} strokeWidth={1.75} /></div>
+          <div className="size-14 rounded-full bg-[#18181b] text-white flex items-center justify-center"><Compass size={30} strokeWidth={1.75} /></div>
           {boot === 'error' ? (
             <>
               <p className="mt-5 font-bold text-navy-900 flex items-center gap-1.5"><WifiOff size={18} />サーバーに接続できません</p>
@@ -1106,7 +1128,12 @@ export default function App() {
               {screen === 'welcome' && <WelcomeScreen onStart={startQuiz} onSkip={() => void skipDiagnosis()} />}
               {screen === 'quiz' && (
                 <QuizScreen meta={meta} index={quizIndex} answers={draftAnswers}
-                  onAnswer={(i, v) => { setDraftAnswers((a) => { const n = [...a]; n[i] = v; return n }); setQuizIndex(i + 1) }}
+                  onAnswer={(i, v) => {
+                    const n = [...draftAnswers]; n[i] = v
+                    setDraftAnswers(n)
+                    if (i === n.length - 1 && n.every((x) => x !== null)) void finishQuiz(n) // 最後の1問に答えたら、そのまま結果へ
+                    else setQuizIndex(i + 1)
+                  }}
                   onBack={() => (quizIndex === 0 ? go(me?.state.diagnosed ? 'home' : 'welcome') : setQuizIndex(quizIndex - 1))}
                   onImport={() => setToast('この機能は準備中です')} onSkip={() => void skipDiagnosis()} onFinish={() => void finishQuiz()} submitting={submitting} />
               )}

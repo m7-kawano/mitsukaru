@@ -4,7 +4,6 @@
  *   TrendChart … industry_trend の推移。母数が揃った年度だけが入っていて、欠けた年度は線をつながない（0として描かない）
  */
 import { useState } from 'react'
-import { industryTheme } from './insight'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Axes, IndustryMetric, TrendPoint } from './api'
 
@@ -51,17 +50,17 @@ export function ValueMap({ points, you, activeId }: { points: MapPoint[]; you?: 
       aria-label={`安定性と成長性の地図。${points.map((p) => `${p.name}（安定${p.stability.toFixed(1)}・成長${p.growth.toFixed(1)}）`).join('、')}${you ? `。あなたは安定${you.stability}・成長${you.growth}` : ''}`}>
       {ticks.map((t) => (
         <g key={t}>
-          <line x1={x(t)} x2={x(t)} y1={T} y2={H - B} stroke="#e3e8f2" />
-          <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#e3e8f2" />
-          <text x={x(t)} y={H - B + 14} fontSize="10" textAnchor="middle" fill="#5b6b8c">{t}</text>
-          <text x={L - 8} y={y(t) + 3} fontSize="10" textAnchor="end" fill="#5b6b8c">{t}</text>
+          <line x1={x(t)} x2={x(t)} y1={T} y2={H - B} stroke="#e7e5e0" />
+          <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#e7e5e0" />
+          <text x={x(t)} y={H - B + 14} fontSize="10" textAnchor="middle" fill="#6b6862">{t}</text>
+          <text x={L - 8} y={y(t) + 3} fontSize="10" textAnchor="end" fill="#6b6862">{t}</text>
         </g>
       ))}
-      <text x={(L + W - R) / 2} y={H - 6} fontSize="11" fontWeight="700" textAnchor="middle" fill="#26365a">安定性 →</text>
-      <text x={11} y={(T + H - B) / 2} fontSize="11" fontWeight="700" textAnchor="middle" fill="#26365a" transform={`rotate(-90 11 ${(T + H - B) / 2})`}>成長性 →</text>
+      <text x={(L + W - R) / 2} y={H - 6} fontSize="11" fontWeight="700" textAnchor="middle" fill="#3f3d3a">安定性 →</text>
+      <text x={11} y={(T + H - B) / 2} fontSize="11" fontWeight="700" textAnchor="middle" fill="#3f3d3a" transform={`rotate(-90 11 ${(T + H - B) / 2})`}>成長性 →</text>
       {you && points.filter((p) => !focusMode || p.id === activeId).map((p) => (
         <line key={`l${p.id}`} x1={x(you.stability)} y1={y(you.growth)} x2={x(p.stability)} y2={y(p.growth)}
-          stroke={p.id === activeId ? industryTheme(p.id).color : '#c8d1e3'} strokeWidth={p.id === activeId ? 1.5 : 1} strokeDasharray="3 3" />
+          stroke={p.id === activeId ? '#2b4c7e' : '#d6d3cc'} strokeWidth={p.id === activeId ? 1.5 : 1} strokeDasharray="3 3" />
       ))}
       {points.map((p, idx) => {
         const on = p.id === activeId
@@ -69,7 +68,7 @@ export function ValueMap({ points, you, activeId }: { points: MapPoint[]; you?: 
         // 近い点とラベルが重ならないよう、先にある近い点の数だけ下へずらす（全ラベル表示のときだけ）
         const dy = focusMode ? 0 : points.slice(0, idx).filter((q) => Math.abs(q.stability - p.stability) < 0.5 && Math.abs(q.growth - p.growth) < 0.15).length * 11
         const right = p.stability < 3.05 || (dy > 0 && p.stability < 3.6)
-        const color = on ? industryTheme(p.id).color : '#aab6d0'
+        const color = on ? '#2b4c7e' : '#b9b5ad'
         const r = focusMode ? (on ? 9 : 5) : on ? 6 : 5
         return (
           <g key={p.id} className={focusMode && !on ? 'cursor-pointer' : undefined} tabIndex={focusMode && !on ? 0 : undefined} role={focusMode && !on ? 'button' : undefined}
@@ -82,15 +81,16 @@ export function ValueMap({ points, you, activeId }: { points: MapPoint[]; you?: 
             <circle cx={x(p.stability)} cy={y(p.growth)} r={r} fill={color} stroke="#fff" strokeWidth="1.5" />
             {showLabel && (
               <text x={x(p.stability) + (right ? 12 : -12)} y={y(p.growth) + 3.5 + dy} fontSize={focusMode && on ? 12 : 10} fontWeight={on ? 700 : 500}
-                textAnchor={right ? 'start' : 'end'} fill="#26365a" paintOrder="stroke" stroke="#fff" strokeWidth="3.5">{shortName(p.name)}</text>
+                textAnchor={right ? 'start' : 'end'} fill="#3f3d3a" paintOrder="stroke" stroke="#fff" strokeWidth="3.5">{shortName(p.name)}</text>
             )}
           </g>
         )
       })}
       {you && (
         <g>
-          <circle cx={x(you.stability)} cy={y(you.growth)} r="8" fill="#2563eb" stroke="#fff" strokeWidth="2" />
-          <text x={x(you.stability)} y={y(you.growth) + 3.5} fontSize="9" fontWeight="700" textAnchor="middle" fill="#fff">私</text>
+          <circle cx={x(you.stability)} cy={y(you.growth)} r="12" fill="#fff" stroke="#18181b" strokeWidth="2" />
+          <circle cx={x(you.stability)} cy={y(you.growth)} r="5" fill="#18181b" />
+          <text x={x(you.stability)} y={y(you.growth) - 17} fontSize="11" fontWeight="700" textAnchor="middle" fill="#18181b" paintOrder="stroke" stroke="#fff" strokeWidth="4">あなた</text>
         </g>
       )}
     </svg>
@@ -135,13 +135,13 @@ export function TrendChart({ trend }: { trend: Record<string, TrendPoint[]> }) {
       <div className="h-52 mt-2 -ml-2">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-            <CartesianGrid stroke="#e3e8f2" vertical={false} />
-            <XAxis dataKey="fy" tick={{ fontSize: 11, fill: '#5b6b8c' }} tickFormatter={(v) => `${v}`} />
-            <YAxis tick={{ fontSize: 11, fill: '#5b6b8c' }} width={52} domain={['auto', 'auto']}
+            <CartesianGrid stroke="#e7e5e0" vertical={false} />
+            <XAxis dataKey="fy" tick={{ fontSize: 11, fill: '#6b6862' }} tickFormatter={(v) => `${v}`} />
+            <YAxis tick={{ fontSize: 11, fill: '#6b6862' }} width={52} domain={['auto', 'auto']}
               tickFormatter={(v) => (div > 1 ? Math.round(v).toLocaleString() : `${Math.round(v * 10) / 10}`)} />
             <Tooltip formatter={(v) => [v == null ? '—' : `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 1 })}${suffix}`, '中央値']}
               labelFormatter={(l) => `${l}年度`} />
-            <Line type="monotone" dataKey="v" stroke="#2563eb" strokeWidth={2} connectNulls={false} dot={{ r: 3.5, fill: '#2563eb', strokeWidth: 0 }} isAnimationActive={false} />
+            <Line type="monotone" dataKey="v" stroke="#2b4c7e" strokeWidth={2} connectNulls={false} dot={{ r: 3.5, fill: '#2b4c7e', strokeWidth: 0 }} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
       </div>

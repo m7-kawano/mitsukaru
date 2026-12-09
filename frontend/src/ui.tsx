@@ -40,7 +40,7 @@ export function Btn({ children, onClick, variant = 'primary', className = '', di
   className?: string; disabled?: boolean; ariaPressed?: boolean
 }) {
   const styles = {
-    primary: 'bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800 disabled:bg-navy-300',
+    primary: 'bg-[#18181b] text-white hover:bg-[#2e2e33] active:bg-[#2e2e33] disabled:bg-navy-300',
     secondary: 'bg-white text-navy-800 border border-navy-300 hover:bg-navy-50 active:bg-navy-100 disabled:opacity-50',
     ghost: 'text-blue-700 hover:bg-blue-50',
     danger: 'bg-white text-red-700 border border-red-200 hover:bg-red-50 active:bg-red-100',
@@ -87,11 +87,11 @@ export function RemovableChip({ label, onRemove }: { label: string; onRemove: ()
 }
 
 export function Card({ children, className = '', style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
-  return <div style={style} className={`bg-white border border-navy-100 rounded-2xl shadow-[0_1px_2px_rgb(18_26_51/0.04)] ${className}`}>{children}</div>
+  return <div style={style} className={`bg-white border border-[#e7e5e0] rounded-2xl ${className}`}>{children}</div>
 }
 
 export function Tag({ children }: { children: ReactNode }) {
-  return <span className="text-xs font-bold text-navy-700 bg-navy-50 border border-navy-100 rounded-md px-2 py-0.5 inline-block">{children}</span>
+  return <span className="text-xs font-medium text-navy-600 inline-block">{children}</span>
 }
 
 export function Skeleton({ lines = 4 }: { lines?: number }) {
