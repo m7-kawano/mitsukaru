@@ -27,6 +27,7 @@ import { ChevronDown, } from 'lucide-react'
 import { fmtMetric, TrendChart, ValueMap } from './charts'
 import { AskAI } from './ask'
 import { QuizProgress, RevealOverlay } from './motion'
+import { MitsukaruLogo } from './logo'
 import { DebugPanel, readDebug, setDebug } from './debug'
 import { buildInsight, fitMark, industryTheme, INDUSTRY_ORDER, personType, ScoreGauge, topAnswers } from './insight'
 
@@ -66,8 +67,7 @@ function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () =>
     <div className="flex-1 flex flex-col px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pt-16 lg:pt-20">
       <div className="flex-1 flex flex-col w-full max-w-md mx-auto">
         <div className="flex-1 flex flex-col items-center justify-center text-center">
-          <div className="size-16 rounded-full bg-blue-600 text-white flex items-center justify-center mb-6"><Compass size={34} strokeWidth={1.75} /></div>
-          <h1 className="text-4xl font-bold text-navy-900">ミツカル</h1>
+          <h1><MitsukaruLogo once="welcome" layout="stack" badge iconSize={34} textClass="text-4xl !text-navy-900" /></h1>
           <p className="text-xl font-bold text-navy-800 mt-4 leading-relaxed">合う業界、数字で見つける。</p>
         </div>
         <Btn onClick={onStart} className="w-full text-lg min-h-14 mt-8">診断する<ArrowRight size={20} /></Btn>

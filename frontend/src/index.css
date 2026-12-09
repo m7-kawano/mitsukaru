@@ -84,3 +84,18 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
 
 /* ---- 横向きスマホ・ノッチ端末で内容が隠れないように ---- */
 .safe-x { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+
+/* ---- ロゴ：登場アニメーション（0.7〜0.9秒）。要素の幅・高さは変えない ---- */
+@keyframes logo-focus { from { opacity: 0; transform: scale(1.06); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes logo-dot-pop { 0% { transform: scale(0); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes logo-ring { from { transform: scale(.7); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
+@keyframes logo-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes logo-char { from { transform: translateY(var(--dy)); opacity: 0; } to { transform: none; opacity: 1; } }
+.logo-a .logo-body, .logo-a .logo-text { animation: logo-focus .55s cubic-bezier(.22, 1, .36, 1) both; }
+.logo-a .logo-dot { animation: logo-dot-pop .25s ease-out .55s both; }
+.logo-b .logo-ring { animation: logo-ring .75s ease-out both; }
+.logo-b .logo-body, .logo-b .logo-text { animation: logo-fade .75s ease-out both; }
+.logo-c .logo-body { animation: logo-char .35s cubic-bezier(.22, 1, .36, 1) both; --dy: 6px; }
+.logo-c .logo-char { animation: logo-char .35s cubic-bezier(.22, 1, .36, 1) both; }
+.logo:is(:hover, :active) .logo-dot { animation: logo-dot-pop .25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .logo *, .logo-ring { animation: none !important; } .logo-ring { display: none; } }

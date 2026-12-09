@@ -7,7 +7,8 @@
  *  - PC（幅1024px以上）：左にメニュー、本文は2列。キーボードでも操作できる。
  */
 import { createContext, useContext, useEffect, useRef, type KeyboardEvent as _KE, type ReactNode, type CSSProperties } from 'react'
-import { Check, ChevronLeft, CircleHelp, Compass, RefreshCw, WifiOff, X } from 'lucide-react'
+import { Check, ChevronLeft, CircleHelp, RefreshCw, WifiOff, X } from 'lucide-react'
+import { MitsukaruLogo } from './logo'
 
 export const GLOSSARY = {
   相性スコア: 'あなたの「安定志向」「成長志向」（1〜5）と、業界の安定性・成長性スコアの近さを表す目安です。年収は使っていません。',
@@ -172,7 +173,7 @@ export function AppHeader({ title, onBack }: { title: string; onBack?: () => voi
         </button>
       )}
       {!onBack && (
-        <span className="lg:hidden pl-2 inline-flex items-center gap-1.5 font-bold text-navy-800"><Compass size={20} strokeWidth={2} className="text-blue-600" />ミツカル</span>
+        <span className="lg:hidden pl-2"><MitsukaruLogo once="header" iconSize={20} /></span>
       )}
       <h1 className={`flex-1 min-w-0 font-bold text-navy-900 text-base lg:text-lg ${onBack ? '' : 'sr-only lg:not-sr-only'}`}>{title}</h1>
     </header>
@@ -185,7 +186,7 @@ export type NavItem<K extends string> = { key: K; label: string; icon: ReactNode
 export function Sidebar<K extends string>({ items, onNav }: { items: NavItem<K>[]; onNav: (k: K) => void }) {
   return (
     <aside className="hidden lg:flex w-60 shrink-0 flex-col border-r border-navy-100 sticky top-0 h-dvh px-3 py-5 bg-white">
-      <span className="px-3 inline-flex items-center gap-2 text-xl font-bold text-navy-800"><Compass size={24} strokeWidth={2} className="text-blue-600" />ミツカル</span>
+      <span className="px-3"><MitsukaruLogo once="sidebar" iconSize={24} textClass="text-xl" className="!gap-2" /></span>
       <nav className="mt-6 flex flex-col gap-1" aria-label="メインメニュー">
         {items.map((n) => (
           <button key={n.key} type="button" onClick={() => onNav(n.key)} aria-current={n.active ? 'page' : undefined}
