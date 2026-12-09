@@ -1,31 +1,33 @@
 @import "tailwindcss";
 
 @theme {
-  --color-navy-50: #f3f2ee;
-  --color-navy-100: #e7e5e0;
-  --color-navy-200: #d6d3cc;
-  --color-navy-300: #b9b5ad;
-  --color-navy-400: #8f8b83;
-  --color-navy-500: #6b6862;
-  --color-navy-600: #56534e;
-  --color-navy-700: #3f3d3a;
-  --color-navy-800: #27272a;
-  --color-navy-900: #18181b;
-  /* アクセントは落ち着いたディープインディゴ1色 */
-  --color-blue-50: #eef2f8;
-  --color-blue-100: #dce5f1;
-  --color-blue-200: #bccde3;
-  --color-blue-300: #93aacb;
-  --color-blue-400: #5f7fae;
-  --color-blue-500: #3f6395;
-  --color-blue-600: #2b4c7e;
-  --color-blue-700: #233f68;
-  --color-blue-800: #1c3254;
-  --color-blue-900: #15263f;
+  --color-navy-50: #f2f6fb;
+  --color-navy-100: #dfe8f2;
+  --color-navy-200: #c9d6e6;
+  --color-navy-300: #a7b8cd;
+  --color-navy-400: #7f92aa;
+  --color-navy-500: #5a6b82;
+  --color-navy-600: #46566d;
+  --color-navy-700: #2f4058;
+  --color-navy-800: #1a2c45;
+  --color-navy-900: #102138;
+  /* メインアクセント：クリアブルー／サブ：スカイブルー */
+  --color-blue-50: #eaf4ff;
+  --color-blue-100: #d6e8fd;
+  --color-blue-200: #bdd8fa;
+  --color-blue-300: #8bbcf3;
+  --color-blue-400: #4d94e4;
+  --color-blue-500: #2b7bd8;
+  --color-blue-600: #1464c9;
+  --color-blue-700: #0e4fa1;
+  --color-blue-800: #0b3f82;
+  --color-blue-900: #082f62;
+  --color-sky-400: #5cc6f5;
+  --color-sky-500: #2eb4f0;
   --font-sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
 }
 
-html, body { background: #f6f5f1; color: #18181b; }
+html, body { background: #f5f8fc; color: #102138; }
 body { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 input[type="range"] { accent-color: var(--color-blue-600); }

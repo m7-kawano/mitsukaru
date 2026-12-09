@@ -40,7 +40,7 @@ export function Btn({ children, onClick, variant = 'primary', className = '', di
   className?: string; disabled?: boolean; ariaPressed?: boolean
 }) {
   const styles = {
-    primary: 'bg-[#18181b] text-white hover:bg-[#2e2e33] active:bg-[#2e2e33] disabled:bg-navy-300',
+    primary: 'bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-700 disabled:bg-navy-300',
     secondary: 'bg-white text-navy-800 border border-navy-300 hover:bg-navy-50 active:bg-navy-100 disabled:opacity-50',
     ghost: 'text-blue-700 hover:bg-blue-50',
     danger: 'bg-white text-red-700 border border-red-200 hover:bg-red-50 active:bg-red-100',
@@ -56,7 +56,7 @@ export function Btn({ children, onClick, variant = 'primary', className = '', di
 export function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={`min-h-11 px-4 rounded-full text-sm font-bold border whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${active ? 'bg-navy-800 text-white border-navy-800' : 'bg-white text-navy-700 border-navy-300 hover:bg-navy-50'}`}>
+      className={`min-h-11 px-4 rounded-full text-sm font-bold border whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${active ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-navy-700 border-navy-300 hover:bg-navy-50'}`}>
       {active && <Check size={16} strokeWidth={2.5} />}
       {children}
     </button>
@@ -87,7 +87,7 @@ export function RemovableChip({ label, onRemove }: { label: string; onRemove: ()
 }
 
 export function Card({ children, className = '', style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
-  return <div style={style} className={`bg-white border border-[#e7e5e0] rounded-2xl ${className}`}>{children}</div>
+  return <div style={style} className={`bg-white border border-[#dfe8f2] rounded-2xl ${className}`}>{children}</div>
 }
 
 export function Tag({ children }: { children: ReactNode }) {
@@ -190,7 +190,7 @@ export function Sidebar<K extends string>({ items, onNav }: { items: NavItem<K>[
       <nav className="mt-6 flex flex-col gap-1" aria-label="メインメニュー">
         {items.map((n) => (
           <button key={n.key} type="button" onClick={() => onNav(n.key)} aria-current={n.active ? 'page' : undefined}
-            className={`min-h-12 px-3 rounded-xl flex items-center gap-3 font-bold text-[15px] ${n.active ? 'bg-blue-50 text-blue-800' : 'text-navy-700 hover:bg-navy-50'}`}>
+            className={`min-h-12 px-3 rounded-xl flex items-center gap-3 font-bold text-[15px] ${n.active ? 'bg-blue-50 text-blue-700' : 'text-navy-700 hover:bg-navy-50'}`}>
             {n.icon}{n.label}
           </button>
         ))}

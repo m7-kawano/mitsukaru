@@ -61,7 +61,7 @@ export function AskAI({ industryId, industryName, companyCount, starters }: { in
 
   const basis = `金融庁 EDINET 集計データ${companyCount != null ? `（${companyCount}社）` : ''}をもとに回答`
   return (
-    <Card className="mt-4 p-4 bg-white">
+    <Card className="mt-4 p-4 !bg-[#f2f8ff] !border-[#d0e4fa]">
       <div className="flex items-start gap-2">
         <h3 className="flex-1 font-bold text-navy-900 flex items-center gap-1.5"><Sparkles size={18} className="text-blue-600" />{industryName}について、AIに聞いてみる</h3>
         {msgs.length > 0 && (

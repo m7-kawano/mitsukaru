@@ -59,7 +59,7 @@ function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () =>
     <div className="flex-1 flex flex-col px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pt-16 lg:pt-20 ">
       <div className="flex-1 flex flex-col w-full max-w-md mx-auto">
       <div className="flex-1 flex flex-col items-center justify-center text-center">
-        <div className="size-16 rounded-full bg-[#18181b] text-white flex items-center justify-center mb-6"><Compass size={34} strokeWidth={1.75} /></div>
+        <div className="size-16 rounded-full bg-blue-600 text-white flex items-center justify-center mb-6"><Compass size={34} strokeWidth={1.75} /></div>
         <p className="text-sm font-bold text-blue-700 tracking-widest">MITSUKARU</p>
         <h1 className="text-4xl font-bold text-navy-900 mt-1">ミツカル</h1>
         <p className="text-xl font-bold text-navy-800 mt-4 leading-relaxed">自分に合う業界を、<br />根拠つきで。</p>
@@ -123,7 +123,7 @@ function QuizScreen(props: {
       <div className="flex items-center gap-2">
         <button type="button" onClick={onBack} className="size-11 -ml-2 inline-flex items-center justify-center rounded-full hover:bg-navy-50" aria-label="戻る"><ChevronLeft size={24} /></button>
         <div className="flex-1 h-2 bg-navy-100 rounded-full overflow-hidden" role="progressbar" aria-label="診断の進み具合" aria-valuetext={isPrefs ? 'すべて回答済み' : `${step}/${total}問目`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={isPrefs || props.submitting ? total : index}>
-          <div className="h-full bg-blue-600 rounded-full transition-all duration-300" style={{ width: `${((isPrefs || props.submitting ? total : Math.min(index, total)) / total) * 100}%` }} />
+          <div className="h-full bg-gradient-to-r from-blue-600 to-sky-500 rounded-full transition-all duration-300" style={{ width: `${((isPrefs || props.submitting ? total : Math.min(index, total)) / total) * 100}%` }} />
         </div>
         <span className="text-sm font-bold text-navy-700 w-12 text-right tabular-nums">{isPrefs ? '最後' : `${step}/${total}`}</span>
       </div>
@@ -150,13 +150,13 @@ function QuizScreen(props: {
                     const g = e.currentTarget.parentElement!.querySelectorAll<HTMLElement>('[role=radio]')
                     g[(i + d + g.length) % g.length].focus()
                   }}
-                  className={`w-full min-h-13 lg:min-h-14 px-4 rounded-xl border text-left font-bold flex items-center gap-3 transition active:scale-[0.99] ${selected ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-navy-300 text-navy-800 hover:bg-navy-50'}`}>
-                  <span className={`size-6 rounded-full border-2 flex items-center justify-center shrink-0 ${selected ? 'border-white' : 'border-navy-400'}`}>
-                    {selected && <span className="size-2.5 rounded-full bg-white" />}
+                  className={`w-full min-h-13 lg:min-h-14 px-4 rounded-xl border text-left font-bold flex items-center gap-3 transition active:scale-[0.99] ${selected ? 'bg-blue-50 border-blue-600 text-blue-700' : 'bg-white border-navy-200 text-navy-800 hover:bg-navy-50'}`}>
+                  <span className={`size-6 rounded-full border-2 flex items-center justify-center shrink-0 ${selected ? 'border-blue-600' : 'border-navy-400'}`}>
+                    {selected && <span className="size-2.5 rounded-full bg-blue-600" />}
                   </span>
                   <span className="flex-1">{label}</span>
-                  <span className={`flex items-end gap-0.5 h-4 ${selected ? 'opacity-90' : 'opacity-60'}`} aria-hidden>{[1,2,3,4,5].map((n) => <i key={n} style={{ height: `${n * 20}%` }} className={`w-1 rounded-sm ${n <= v ? (selected ? 'bg-white' : 'bg-blue-500') : (selected ? 'bg-white/30' : 'bg-navy-200')}`} />)}</span>
-                  <kbd className={`hidden lg:inline-flex size-6 items-center justify-center rounded border text-xs font-sans ${selected ? 'border-white/60' : 'border-navy-200 text-navy-500'}`}>{v}</kbd>
+                  <span className={`flex items-end gap-0.5 h-4 ${selected ? 'opacity-100' : 'opacity-70'}`} aria-hidden>{[1,2,3,4,5].map((n) => <i key={n} style={{ height: `${n * 20}%` }} className={`w-1 rounded-sm ${n <= v ? (selected ? 'bg-blue-600' : 'bg-sky-500') : 'bg-navy-200'}`} />)}</span>
+                  <kbd className={`hidden lg:inline-flex size-6 items-center justify-center rounded border text-xs font-sans ${selected ? 'border-blue-300 text-blue-700' : 'border-navy-200 text-navy-500'}`}>{v}</kbd>
                 </button>
               )
             })}
@@ -228,7 +228,7 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
   return (
     <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8">
       {reveal && top && (
-        <button type="button" onClick={() => setReveal(false)} aria-label="結果を見る" className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#f6f5f1] px-6 text-center">
+        <button type="button" onClick={() => setReveal(false)} aria-label="結果を見る" className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#f5f8fc] px-6 text-center">
           {phase === 0 ? (
             <div key="p0" className="anim-fade">
               <p className="text-sm font-bold text-navy-500 tracking-widest">YOUR TYPE</p>
@@ -238,7 +238,7 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
             <div key="p1" className="anim-fade">
               <p className="text-sm font-bold text-navy-500 tracking-widest">BEST MATCH</p>
               <p className="mt-3 text-4xl lg:text-6xl font-bold text-navy-900">{top.name}</p>
-              <p className="mt-3 text-5xl lg:text-6xl font-bold tabular-nums text-blue-700">{top.score}<span className="text-2xl text-navy-500">%</span></p>
+              <p className="mt-3 text-5xl lg:text-6xl font-bold tabular-nums text-blue-600">{top.score}<span className="text-2xl text-navy-500">%</span></p>
             </div>
           )}
           <p className="absolute bottom-10 text-xs text-navy-400">タップでスキップ</p>
@@ -252,9 +252,9 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
         {effects.length > 0 && (
           <div className="mt-3">
             <p className="text-xs font-bold text-navy-500">この結果に強く効いた回答</p>
-            <ul className="mt-1.5 text-sm text-navy-800 space-y-0.5">
+            <ul className="mt-1.5 flex flex-wrap gap-1.5">
               {effects.map((e) => (
-                <li key={e.label}>・{e.label}：<b>{e.value}</b></li>
+                <li key={e.label} className="text-sm font-medium text-blue-700 bg-blue-50 rounded-full px-3 py-1">{e.label}：<b>{e.value}</b></li>
               ))}
             </ul>
           </div>
@@ -427,7 +427,7 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
         <SourceNote mode={list?.dataMode} className="mt-1" />
       </div>
       {skipped && (
-        <div className="mx-5 lg:mx-0 mt-3 rounded-2xl bg-white border border-[#e7e5e0] p-4 flex flex-col min-[400px]:flex-row min-[400px]:items-center gap-3">
+        <div className="mx-5 lg:mx-0 mt-3 rounded-2xl bg-white border border-[#dfe8f2] p-4 flex flex-col min-[400px]:flex-row min-[400px]:items-center gap-3">
           <p className="flex-1 text-sm text-navy-800">診断をスキップしているため、相性スコアは表示していません。</p>
           <Btn onClick={onDiagnose} className="shrink-0">診断する（約1分）</Btn>
         </div>
@@ -463,12 +463,12 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
           return (
           <li key={r.id}>
             {/* カード全体をタップできる。見出しの中のボタンが「リンク」になるので、読み上げでも業界名で探せる */}
-            <Card className={`relative h-full p-5 transition hover:border-navy-300 focus-within:ring-2 focus-within:ring-blue-600 ${best ? 'border-[#18181b] ring-1 ring-[#18181b]' : ''}`}>
+            <Card className={`relative h-full p-5 transition hover:border-navy-300 focus-within:ring-2 focus-within:ring-blue-600 ${best ? '!bg-[#f2f8ff] !border-[#bdd8fa]' : ''}`}>
               <div className="flex items-start gap-3">
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-bold text-navy-500 flex items-center gap-2 flex-wrap">
                     <span className="size-2 rounded-full" style={{ background: th.color }} aria-hidden />
-                    {best ? <span className="tracking-widest text-blue-700">{r.tie ? '同着1位' : 'BEST MATCH'}</span>
+                    {best ? <span className="tracking-widest text-white bg-blue-600 rounded px-1.5 py-0.5 text-[10px]">{r.tie ? '同着1位' : 'BEST MATCH'}</span>
                       : r.rank !== null && !list?.noMatch ? <span>{r.tie ? `同着${r.rank}位` : `${r.rank}位`}</span> : null}
                     {r.companyCount !== null && <span className="font-normal">{r.companyCount}社を集計</span>}
                   </p>
@@ -482,8 +482,8 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
               </div>
               <p className="mt-3 text-[15px] text-navy-800 leading-relaxed">{r.feature}</p>
               <div className="mt-4 grid grid-cols-2 gap-4">
-                <ScoreGauge label="安定性" value={r.stability} color="#2b4c7e" />
-                <ScoreGauge label="成長性" value={r.growth} color="#2b4c7e" />
+                <ScoreGauge label="安定性" value={r.stability} color="#1464c9" />
+                <ScoreGauge label="成長性" value={r.growth} color="#2eb4f0" />
               </div>
               {showFit && axes && (() => {
                 const g = gapNote(r, axes)
@@ -705,29 +705,29 @@ function HomeScreen({ me, list, setItems, nextAction, onFeature, onSeeResult, on
   return (
     <div className="px-5 pt-4 pb-6 lg:px-8 lg:pt-8">
       {skipped ? (
-        <section className="rounded-3xl bg-white border border-[#e7e5e0] p-6 lg:p-10">
+        <section className="relative isolate overflow-hidden rounded-3xl bg-[#f2f8ff] border border-[#d0e4fa] p-6 lg:p-10"><span className="pointer-events-none -z-10 absolute -right-16 -top-16 size-56 rounded-full bg-sky-500/15" aria-hidden /><span className="pointer-events-none -z-10 absolute right-24 -bottom-20 size-40 rounded-full bg-blue-600/10" aria-hidden />
           <p className="text-xs font-bold text-navy-500 tracking-widest">MITSUKARU</p>
           <h2 className="mt-3 text-3xl lg:text-5xl font-bold text-navy-900 leading-tight">8問・約1分で、<br />自分に合う業界が見つかる。</h2>
           <p className="mt-3 text-navy-600 leading-relaxed">金融庁EDINETの公的データと、あなたの価値観を照らし合わせます。</p>
           <Btn className="mt-6 px-8" onClick={nextAction.onClick}>診断をはじめる<ArrowRight size={18} /></Btn>
         </section>
       ) : (
-        <section className="rounded-3xl bg-white border border-[#e7e5e0] p-6 lg:p-10">
+        <section className="relative isolate overflow-hidden rounded-3xl bg-[#f2f8ff] border border-[#d0e4fa] p-6 lg:p-10"><span className="pointer-events-none -z-10 absolute -right-16 -top-16 size-56 rounded-full bg-sky-500/15" aria-hidden /><span className="pointer-events-none -z-10 absolute right-24 -bottom-20 size-40 rounded-full bg-blue-600/10" aria-hidden />
           <p className="text-xs font-bold text-navy-500 tracking-widest">YOUR TYPE</p>
           <button type="button" onClick={onSeeResult} className="mt-2 text-left block">
             <span className="block text-2xl lg:text-4xl font-bold text-navy-900 leading-snug">{personType(me.axes).name}</span>
             <span className="block mt-1 text-sm text-navy-500">安定性 {me.axes.stability}・成長性 {me.axes.growth}　診断結果を見る →</span>
           </button>
           {heroTop ? (
-            <div className="mt-6 pt-6 border-t border-[#e7e5e0] flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
+            <div className="mt-6 pt-6 border-t border-[#dfe8f2] flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
               <div className="min-w-0">
                 <p className="text-xs font-bold text-blue-700 tracking-widest">BEST MATCH</p>
                 <button type="button" onClick={() => onOpen(heroTop.id)} className="mt-1 text-left text-3xl lg:text-4xl font-bold text-navy-900 hover:underline underline-offset-4">{heroTop.name}</button>
                 {heroFact && <p className="mt-2 text-navy-700 leading-relaxed">{heroFact}</p>}
               </div>
-              {heroTop.score !== null && <p className="shrink-0 text-6xl lg:text-7xl font-bold tabular-nums leading-none text-navy-900">{heroTop.score}<span className="text-2xl text-navy-500 font-medium">%</span></p>}
+              {heroTop.score !== null && <p className="shrink-0 text-6xl lg:text-7xl font-bold tabular-nums leading-none text-blue-600">{heroTop.score}<span className="text-2xl text-navy-500 font-medium">%</span></p>}
             </div>
-          ) : <div className="mt-6 pt-6 border-t border-[#e7e5e0]"><Skeleton lines={2} /></div>}
+          ) : <div className="mt-6 pt-6 border-t border-[#dfe8f2]"><Skeleton lines={2} /></div>}
           <Btn className="mt-6 px-8" onClick={nextAction.onClick}>相性の高い業界を見る<ArrowRight size={18} /></Btn>
         </section>
       )}
@@ -742,7 +742,7 @@ function HomeScreen({ me, list, setItems, nextAction, onFeature, onSeeResult, on
               return (
                 <li key={r.id}>
                   <button type="button" onClick={() => onOpen(r.id)}
-                    className="w-full h-full rounded-2xl border border-[#e7e5e0] bg-white p-4 text-left hover:border-navy-300 transition active:scale-[0.99]">
+                    className="w-full h-full rounded-2xl border border-[#dfe8f2] bg-white p-4 text-left hover:border-navy-300 transition active:scale-[0.99]">
                     <span className="flex items-center gap-3">
                       <span className="flex-1 min-w-0">
                         <span className="flex items-center gap-2 text-xs font-bold text-navy-500"><span className="size-2 rounded-full" style={{ background: th.color }} aria-hidden />{r.rank !== null && !list?.noMatch ? (r.tie ? `同着${r.rank}位` : `${r.rank}位`) : ''}</span>
@@ -1093,7 +1093,7 @@ export default function App() {
     return (
       <div className="min-h-dvh bg-slate-100">
         <div className="mx-auto w-full max-w-[430px] sm:max-w-[600px] md:max-w-[720px] lg:max-w-none min-h-dvh bg-white flex flex-col items-center justify-center px-6 text-center">
-          <div className="size-14 rounded-full bg-[#18181b] text-white flex items-center justify-center"><Compass size={30} strokeWidth={1.75} /></div>
+          <div className="size-14 rounded-full bg-blue-600 text-white flex items-center justify-center"><Compass size={30} strokeWidth={1.75} /></div>
           {boot === 'error' ? (
             <>
               <p className="mt-5 font-bold text-navy-900 flex items-center gap-1.5"><WifiOff size={18} />サーバーに接続できません</p>
