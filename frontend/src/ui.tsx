@@ -6,7 +6,7 @@
  *  - タップ領域は高さ44px以上。専門用語の「?」も見た目より広い範囲で反応させる。
  *  - PC（幅1024px以上）：左にメニュー、本文は2列。キーボードでも操作できる。
  */
-import { createContext, useContext, useEffect, useRef, type KeyboardEvent as _KE, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, type KeyboardEvent as _KE, type ReactNode, type CSSProperties } from 'react'
 import { Check, ChevronLeft, CircleHelp, Compass, RefreshCw, WifiOff, X } from 'lucide-react'
 
 export const GLOSSARY = {
@@ -86,8 +86,8 @@ export function RemovableChip({ label, onRemove }: { label: string; onRemove: ()
   )
 }
 
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`bg-white border border-navy-100 rounded-2xl shadow-[0_1px_2px_rgb(18_26_51/0.04)] ${className}`}>{children}</div>
+export function Card({ children, className = '', style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
+  return <div style={style} className={`bg-white border border-navy-100 rounded-2xl shadow-[0_1px_2px_rgb(18_26_51/0.04)] ${className}`}>{children}</div>
 }
 
 export function Tag({ children }: { children: ReactNode }) {
@@ -186,7 +186,7 @@ export function Sidebar<K extends string>({ items, onNav }: { items: NavItem<K>[
   return (
     <aside className="hidden lg:flex w-60 shrink-0 flex-col border-r border-navy-100 sticky top-0 h-dvh px-3 py-5 bg-white">
       <span className="px-3 inline-flex items-center gap-2 text-xl font-bold text-navy-800"><Compass size={24} strokeWidth={2} className="text-blue-600" />ミツカル</span>
-      <p className="px-3 mt-1 text-xs text-navy-500">自分に合う会社を、根拠つきで。</p>
+      <p className="px-3 mt-1 text-xs text-navy-500">自分に合う業界を、根拠つきで。</p>
       <nav className="mt-6 flex flex-col gap-1" aria-label="メインメニュー">
         {items.map((n) => (
           <button key={n.key} type="button" onClick={() => onNav(n.key)} aria-current={n.active ? 'page' : undefined}
@@ -195,7 +195,6 @@ export function Sidebar<K extends string>({ items, onNav }: { items: NavItem<K>[
           </button>
         ))}
       </nav>
-      <p className="mt-auto px-3 text-xs leading-relaxed text-navy-500"><kbd className="font-sans font-bold">Esc</kbd> で説明やシートを閉じられます</p>
     </aside>
   )
 }

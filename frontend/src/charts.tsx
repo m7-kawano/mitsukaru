@@ -4,6 +4,7 @@
  *   TrendChart … industry_trend の推移。母数が揃った年度だけが入っていて、欠けた年度は線をつながない（0として描かない）
  */
 import { useState } from 'react'
+import { industryTheme } from './insight'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Axes, IndustryMetric, TrendPoint } from './api'
 
@@ -40,7 +41,12 @@ export function ValueMap({ points, you, activeId }: { points: MapPoint[]; you?: 
   const x = (v: number) => L + ((v - 1) / 4) * (W - L - R)
   const y = (v: number) => H - B - ((v - 1) / 4) * (H - T - B)
   const ticks = [1, 2, 3, 4, 5]
+  // 業界ページ（activeId あり）：いま見ている業界だけ常にラベル。ほかはホバー／タップした点だけラベルを出す
+  const focusMode = !!activeId
+  const [picked, setPicked] = useState<string | null>(null)
+  const shortName = (n: string) => n.replace(/（.*$/, '')
   return (
+    <div>
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img"
       aria-label={`安定性と成長性の地図。${points.map((p) => `${p.name}（安定${p.stability.toFixed(1)}・成長${p.growth.toFixed(1)}）`).join('、')}${you ? `。あなたは安定${you.stability}・成長${you.growth}` : ''}`}>
       {ticks.map((t) => (
@@ -53,20 +59,31 @@ export function ValueMap({ points, you, activeId }: { points: MapPoint[]; you?: 
       ))}
       <text x={(L + W - R) / 2} y={H - 6} fontSize="11" fontWeight="700" textAnchor="middle" fill="#26365a">安定性 →</text>
       <text x={11} y={(T + H - B) / 2} fontSize="11" fontWeight="700" textAnchor="middle" fill="#26365a" transform={`rotate(-90 11 ${(T + H - B) / 2})`}>成長性 →</text>
-      {you && points.map((p) => (
+      {you && points.filter((p) => !focusMode || p.id === activeId).map((p) => (
         <line key={`l${p.id}`} x1={x(you.stability)} y1={y(you.growth)} x2={x(p.stability)} y2={y(p.growth)}
-          stroke={p.id === activeId ? '#2563eb' : '#c8d1e3'} strokeWidth={p.id === activeId ? 1.5 : 1} strokeDasharray="3 3" />
+          stroke={p.id === activeId ? industryTheme(p.id).color : '#c8d1e3'} strokeWidth={p.id === activeId ? 1.5 : 1} strokeDasharray="3 3" />
       ))}
       {points.map((p, idx) => {
         const on = p.id === activeId
-        // 近い点とラベルが重ならないよう、先にある近い点の数だけ下へずらす
-        const dy = points.slice(0, idx).filter((q) => Math.abs(q.stability - p.stability) < 0.5 && Math.abs(q.growth - p.growth) < 0.15).length * 11
+        const showLabel = focusMode ? on || picked === p.id : true
+        // 近い点とラベルが重ならないよう、先にある近い点の数だけ下へずらす（全ラベル表示のときだけ）
+        const dy = focusMode ? 0 : points.slice(0, idx).filter((q) => Math.abs(q.stability - p.stability) < 0.5 && Math.abs(q.growth - p.growth) < 0.15).length * 11
         const right = p.stability < 3.05 || (dy > 0 && p.stability < 3.6)
+        const color = on ? industryTheme(p.id).color : '#aab6d0'
+        const r = focusMode ? (on ? 9 : 5) : on ? 6 : 5
         return (
-          <g key={p.id}>
-            <circle cx={x(p.stability)} cy={y(p.growth)} r={on ? 6 : 5} fill={on ? '#1e3a8a' : '#8fa0c4'} stroke="#fff" strokeWidth="1.5" />
-            <text x={x(p.stability) + (right ? 9 : -9)} y={y(p.growth) + 3.5 + dy} fontSize="10" fontWeight={on ? 700 : 500}
-              textAnchor={right ? 'start' : 'end'} fill="#26365a" paintOrder="stroke" stroke="#fff" strokeWidth="3">{p.name.replace(/（.*$/, '')}</text>
+          <g key={p.id} className={focusMode && !on ? 'cursor-pointer' : undefined} tabIndex={focusMode && !on ? 0 : undefined} role={focusMode && !on ? 'button' : undefined}
+            aria-label={focusMode && !on ? `${p.name}（安定${p.stability.toFixed(1)}・成長${p.growth.toFixed(1)}）` : undefined}
+            onMouseEnter={focusMode && !on ? () => setPicked(p.id) : undefined} onMouseLeave={focusMode && !on ? () => setPicked(null) : undefined}
+            onFocus={focusMode && !on ? () => setPicked(p.id) : undefined} onBlur={focusMode && !on ? () => setPicked(null) : undefined}
+            onClick={focusMode && !on ? () => setPicked((c) => (c === p.id ? null : p.id)) : undefined}>
+            {focusMode && !on && <circle cx={x(p.stability)} cy={y(p.growth)} r="14" fill="transparent" />}
+            {on && focusMode && <circle cx={x(p.stability)} cy={y(p.growth)} r="15" fill={color} opacity="0.15" />}
+            <circle cx={x(p.stability)} cy={y(p.growth)} r={r} fill={color} stroke="#fff" strokeWidth="1.5" />
+            {showLabel && (
+              <text x={x(p.stability) + (right ? 12 : -12)} y={y(p.growth) + 3.5 + dy} fontSize={focusMode && on ? 12 : 10} fontWeight={on ? 700 : 500}
+                textAnchor={right ? 'start' : 'end'} fill="#26365a" paintOrder="stroke" stroke="#fff" strokeWidth="3.5">{shortName(p.name)}</text>
+            )}
           </g>
         )
       })}
@@ -77,6 +94,8 @@ export function ValueMap({ points, you, activeId }: { points: MapPoint[]; you?: 
         </g>
       )}
     </svg>
+    {focusMode && <p className="text-xs text-navy-500 text-center">ほかの業界の点にふれる（タップする）と、名前が出ます。</p>}
+    </div>
   )
 }
 

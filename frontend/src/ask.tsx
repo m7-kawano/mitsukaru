@@ -3,16 +3,37 @@
  * この業界のデータ（DB／控え）だけを根拠に答える。どのモードで答えたか（AI／データから自動作成）は、回答ごとに必ず表示する。
  */
 import { useEffect, useRef, useState } from 'react'
-import { Bot, RotateCcw, Send, Sparkles, User } from 'lucide-react'
+import { Bot, Database, RotateCcw, Send, Sparkles, User } from 'lucide-react'
 import { api, ApiError, type AskMode, type ChatTurn } from './api'
 import { Card } from './ui'
 
 interface Msg extends ChatTurn { mode?: AskMode; fellBack?: boolean; error?: boolean }
 
-const MODE_LABEL: Record<AskMode, string> = { ai: 'AIが回答', rule: 'データから自動で作成（AIなし）' }
+/** 回答の本文：「結論：」→「・」の根拠 → 「※」の注意、の形に整えて表示する（形式に従っていない回答は、そのまま段落で表示） */
+function AnswerBody({ text }: { text: string }) {
+  const lines = text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('出典'))
+  const head = lines.find((l) => l.startsWith('結論'))
+  const bullets = lines.filter((l) => /^[・•\-－]/.test(l))
+  const notes = lines.filter((l) => l.startsWith('※'))
+  const rest = lines.filter((l) => l !== head && !bullets.includes(l) && !notes.includes(l))
+  return (
+    <div className="space-y-2">
+      {head && <p className="font-bold text-[15px] leading-snug text-navy-900">{head.replace(/^結論[：:]\s*/, '')}</p>}
+      {rest.map((l, i) => <p key={i}>{l}</p>)}
+      {bullets.length > 0 && (
+        <ul className="space-y-1">
+          {bullets.map((b, i) => (
+            <li key={i} className="flex gap-2"><span className="mt-2 size-1.5 rounded-full bg-blue-500 shrink-0" aria-hidden /><span className="min-w-0">{b.replace(/^[・•\-－]\s*/, '')}</span></li>
+          ))}
+        </ul>
+      )}
+      {notes.map((n, i) => <p key={i} className="text-xs text-navy-500">{n}</p>)}
+    </div>
+  )
+}
 const MAX_LEN = 200
 
-export function AskAI({ industryId, industryName, mode, starters }: { industryId: string; industryName: string; mode: AskMode; starters: string[] }) {
+export function AskAI({ industryId, industryName, companyCount, starters }: { industryId: string; industryName: string; companyCount: number | null; mode?: AskMode; starters: string[] }) {
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -38,8 +59,7 @@ export function AskAI({ industryId, industryName, mode, starters }: { industryId
     } finally { setBusy(false) }
   }
 
-  const last = [...msgs].reverse().find((m) => m.mode)
-  const shownMode = last?.mode ?? mode
+  const basis = `金融庁 EDINET 集計データ${companyCount != null ? `（${companyCount}社）` : ''}をもとに回答`
   return (
     <Card className="mt-4 p-4 border-blue-200 bg-gradient-to-b from-blue-50/60 to-white">
       <div className="flex items-start gap-2">
@@ -50,12 +70,9 @@ export function AskAI({ industryId, industryName, mode, starters }: { industryId
           </button>
         )}
       </div>
-      <p className="mt-1 text-xs text-navy-600 leading-relaxed">
-        この業界のデータ（金融庁 EDINET）だけをもとに答えます。社風や口コミなど、データにないことは「分からない」と答えます。
-      </p>
-      <p className="mt-1 text-xs font-bold text-navy-700" data-testid="ask-mode">
-        <span className={`inline-block size-2 rounded-full mr-1.5 align-middle ${shownMode === 'ai' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-        いまのモード：{MODE_LABEL[shownMode]}
+      <p className="mt-1 text-xs text-navy-600 leading-relaxed flex items-start gap-1.5">
+        <Database size={14} className="shrink-0 mt-0.5 text-blue-600" />
+        <span>{basis}します。社風や口コミなど、データにないことは「分からない」と答えます。</span>
       </p>
 
       {msgs.length === 0 && (
@@ -76,12 +93,13 @@ export function AskAI({ industryId, industryName, mode, starters }: { industryId
               <span className={`shrink-0 size-8 rounded-full flex items-center justify-center ${m.role === 'user' ? 'bg-navy-800 text-white' : 'bg-blue-100 text-blue-700'}`} aria-hidden>
                 {m.role === 'user' ? <User size={16} /> : <Bot size={16} />}
               </span>
-              <div className={`min-w-0 max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-line break-words ${
-                m.role === 'user' ? 'bg-navy-800 text-white' : m.error ? 'bg-red-50 text-red-800 border border-red-200' : 'bg-white border border-navy-100 text-navy-900'}`}>
-                {m.content}
-                {m.role === 'assistant' && m.mode && (
-                  <span className="mt-2 block text-xs font-bold text-navy-500">
-                    {MODE_LABEL[m.mode]}{m.fellBack && '（AIにつながらなかったため）'}
+              <div className={`min-w-0 max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed break-words ${
+                m.role === 'user' ? 'bg-navy-800 text-white whitespace-pre-line' : m.error ? 'bg-red-50 text-red-800 border border-red-200' : 'bg-white border border-navy-100 text-navy-900'}`}>
+                {m.role === 'assistant' && !m.error ? <AnswerBody text={m.content} /> : m.content}
+                {m.role === 'assistant' && !m.error && (
+                  <span className="mt-2.5 pt-2 border-t border-navy-100 flex items-center gap-1.5 text-xs text-navy-500">
+                    <Database size={12} className="shrink-0" />{basis}
+                    {m.mode === 'ai' && <span className="ml-auto shrink-0 rounded px-1.5 py-0.5 bg-blue-50 text-blue-700 font-bold">AI</span>}
                   </span>
                 )}
               </div>

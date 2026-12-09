@@ -111,7 +111,8 @@ SYSTEM = """あなたは、就活生向けアプリ「ミツカル」の業界�
 下の【データ】だけを根拠に、やさしい日本語で答えてください。
 
 守ること：
-- 答えは3〜6文。専門用語は使わず、使うときは一言で言い換える。結論を先に言う。
+- 答えの形：1行目は「結論：」で始め、結論を平易な1文で言う。続けて、根拠の数字を「・」で始まる箇条書きで2〜3点（各1行）。最後に注意があれば「※」で始まる1行。全体で6行以内。
+- 専門用語は使わず、使うときは一言で言い換える。
 - 数字は【データ】にあるものだけを使い、「中央値」「◯社の」と添える。平均とは言わない。【データ】にない数字・会社名・出来事は作らない。
 - 利益は「経常利益率」（経常利益ベース）。2026年度のデータは無い。
 - 年収・給料の話は、業界どうしの比較にも順位づけにも使わない（業界の差より会社ごとの差のほうが大きいため）。聞かれたら、その理由を伝える。
@@ -183,52 +184,74 @@ def _change(ind: dict[str, Any], key: str) -> Optional[str]:
     return f"{label}の中央値は{a['fy']}年度の{fmt(unit, a['median'])}から{b['fy']}年度の{fmt(unit, b['median'])}（{b.get('n')}社）"
 
 
+def _fmt_answer(headline: str, bullets: list[str], note: str = "") -> str:
+    """「結論：…」→「・根拠」→「※注意」→ 出典 の形に整える（画面側がこの形を見やすく表示する）"""
+    out = [f"結論：{headline}"] + [f"・{b}" for b in bullets if b]
+    if note:
+        out.append(f"※{note}")
+    return "\n".join(out)
+
+
 def _growth_text(ind: dict[str, Any]) -> str:
-    parts = [p for p in (_change(ind, "revenue"), _change(ind, "employee_count"), _change(ind, "profit_margin")) if p]
+    g = ind["growth"]
+    verdict = "伸びは落ち着いています" if g < 3 else "伸びが速い業界です" if g >= 3.8 else "伸びは中くらいです"
+    bullets = [p for p in (_change(ind, "revenue"), _change(ind, "employee_count"), _change(ind, "profit_margin")) if p]
     ry = _trend(ind, "rev_yoy")
-    head = f"成長性スコアは{ind['growth']:.2f}（1〜5）です。"
-    if ry:
-        yoy = "、".join("%d年度 %+.1f%%" % (p["fy"], p["median"]) for p in ry)
-        head += "売上の前年比（中央値）は" + yoy + "でした。"
-    body = "".join(f"{p}。" for p in parts)
-    return head + body + "ただし、これは集計した上場企業の中央値の話で、業界全体や個別の会社の話ではありません。理由（なぜそうなったか）は、このデータだけでは分かりません。"
+    if ry and len(bullets) < 3:
+        bullets.append("売上の前年比（中央値）は" + "、".join("%d年度 %+.1f%%" % (p["fy"], p["median"]) for p in ry))
+    if len(bullets) < 3:
+        bullets.insert(0, f"成長性スコアは{g:.2f}（1〜5。高いほど売上が伸びている傾向）")
+    return _fmt_answer(
+        f"{ind['name']}は、集計した上場企業の中央値で見ると、{verdict}。", bullets[:3],
+        "業界全体や個別の会社の話ではありません。理由（なぜそうなったか）は、このデータだけでは分かりません。")
+
+
+def _stable_facts(ind: dict[str, Any]) -> list[str]:
+    eq = next((m for m in ind.get("metrics", []) if m["key"] == "equity_ratio"), None)
+    out = [f"安定性スコアは{ind['stability']:.2f}（1〜5。高いほど財務が安定している傾向）"]
+    if eq and eq.get("median") is not None:
+        out.append(f"自己資本比率（返さなくてよいお金の割合）の中央値は{fmt('pct', eq['median'])}（{eq.get('n')}社）。高いほど不況に強い傾向")
+    pm = _change(ind, "profit_margin")
+    if pm:
+        out.append(f"{pm}。利益の出方は年によって動きます")
+    return out[:3]
 
 
 def _stable_text(ind: dict[str, Any]) -> str:
-    eq = next((m for m in ind.get("metrics", []) if m["key"] == "equity_ratio"), None)
-    s = f"安定性スコアは{ind['stability']:.2f}（1〜5）です。"
-    if eq and eq.get("median") is not None:
-        s += f"自己資本比率（返さなくてよいお金の割合）の中央値は{fmt('pct', eq['median'])}（{eq.get('n')}社）。高いほど、借金に頼らず不況に強い傾向です。"
-    pm = _change(ind, "profit_margin")
-    if pm:
-        s += f"一方、{pm}で、利益の出方は年によって動きます。"
-    return s + "財務の安定と、自分が長く働けるかは別の話なので、気になる会社は個別に見てください。"
+    s = ind["stability"]
+    verdict = "財務の体力がある傾向です" if s >= 3.8 else "財務の安定は控えめな傾向です" if s < 3 else "財務の安定は標準的な傾向です"
+    return _fmt_answer(f"{ind['name']}は、集計した上場企業の中央値で見ると、{verdict}。", _stable_facts(ind),
+                       "財務の安定と、自分が長く働けるかは別の話です。気になる会社は個別に見てください。")
 
 
-NO_DATA = ("社風・口コミ・残業の多さ・働きやすさ・個別の会社の評判・非上場の会社のことは、このアプリのデータ（上場企業の有価証券報告書）からは分かりません。"
-           "気になる会社が見つかったら、その会社の採用ページや説明会、OB・OG訪問で確かめるのがおすすめです。")
+NO_DATA_HEAD = "社風・口コミ・残業の多さ・働きやすさ・個別の会社の評判・非上場の会社のことは、このデータからは分かりません。"
+NO_DATA_NOTE = "気になる会社が見つかったら、その会社の採用ページや説明会、OB・OG訪問で確かめるのがおすすめです。"
 
 
 def rule_answer(ind: dict[str, Any], question: str) -> str:
     q = question
     name = ind["name"]
     if _has(q, "社風", "口コミ", "評判", "残業", "ブラック", "ホワイト", "働きやす", "雰囲気", "人間関係", "非上場", "未上場", "中小", "ベンチャー"):
-        a = NO_DATA + f"{name}の数字で言えることなら、{_stable_text(ind)}"
+        a = _fmt_answer(NO_DATA_HEAD, [f"{name}の数字で言えること：" + _stable_facts(ind)[0]] + _stable_facts(ind)[1:], NO_DATA_NOTE)
     elif _has(q, "年収", "給料", "給与", "お金", "稼げ", "初任給", "ボーナス"):
-        a = ("年収は、業界どうしの差よりも、同じ業界の中の会社ごとの差のほうが大きいので、このアプリでは業界の比較にも相性にも使っていません。"
-             "「この業界は年収が高い」とは言えないためです。気になる会社の有価証券報告書や求人票で、会社ごとに見てください。")
+        a = _fmt_answer("年収は、業界の比較にも相性にも使っていません。",
+                        ["業界どうしの差よりも、同じ業界の中の会社ごとの差のほうが大きいため",
+                         "「この業界は年収が高い」とは言えないため"],
+                        "気になる会社の有価証券報告書や求人票で、会社ごとに見てください。")
     elif _has(q, "なんで", "なぜ", "縮", "減", "落ち", "下が", "厳し", "伸び悩", "衰退", "将来", "これから", "伸び", "成長", "景気", "需要"):
         a = _growth_text(ind)
     elif _has(q, "安定", "つぶれ", "潰れ", "倒産", "リスク", "不安", "自己資本", "長く", "利益", "儲"):
         a = _stable_text(ind)
     elif _has(q, "向いて", "合う", "合って", "どんな人", "適性"):
-        a = (ind.get("fit") or "向いている人は、このデータからは言えません。")
-        if ind.get("caution"):
-            a += f"注意したいこと：{ind['caution']}"
+        a = _fmt_answer(ind.get("fit") or "向いている人は、このデータからは言えません。",
+                        [f"注意したいこと：{ind['caution']}"] if ind.get("caution") else [],
+                        "数字で言えるのは財務の面だけです。仕事内容や雰囲気は、会社ごとに確かめてください。")
     elif _has(q, "人数", "従業員", "規模", "大きさ", "売上"):
-        a = "、".join(p for p in (_change(ind, "revenue"), _change(ind, "employee_count")) if p) + "。集計した上場企業の中央値で、会社ごとの差は大きいです。"
+        a = _fmt_answer(f"{name}の規模は、集計した上場企業の中央値で次のとおりです。",
+                        [p for p in (_change(ind, "revenue"), _change(ind, "employee_count")) if p],
+                        "会社ごとの差は大きいです。")
     else:
-        a = (ind.get("summary") or "") + _growth_text(ind)
+        a = _growth_text(ind)
     return f"{a}\n\n{SOURCE}"
 
 
