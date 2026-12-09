@@ -87,6 +87,9 @@ function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () =>
 }
 
 // ---- 価値観診断 ---------------------------------------------------------
+/** 診断を終えた直後だけ、いちばん近い業界を一瞬大きく見せる */
+let revealPending = false
+
 function QuizScreen(props: {
   meta: Meta; index: number; answers: (number | null)[]
   onAnswer: (i: number, v: number) => void; onBack: () => void; onImport: () => void; onSkip: () => void
@@ -116,8 +119,8 @@ function QuizScreen(props: {
   })
 
   return (
-    <div className="flex-1 flex flex-col w-full max-w-xl lg:max-w-none mx-auto px-5 lg:px-12 pt-[max(0.75rem,env(safe-area-inset-top))] pb-4 lg:justify-start lg:pt-10 lg:pb-12">
-      <div className="flex items-center gap-2 lg:max-w-6xl lg:mx-auto lg:w-full">
+    <div className="flex-1 flex flex-col w-full max-w-xl lg:max-w-2xl mx-auto px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-4 lg:justify-start lg:pt-14 lg:pb-12">
+      <div className="flex items-center gap-2">
         <button type="button" onClick={onBack} className="size-11 -ml-2 inline-flex items-center justify-center rounded-full hover:bg-navy-50" aria-label="戻る"><ChevronLeft size={24} /></button>
         <div className="flex-1 h-2 bg-navy-100 rounded-full overflow-hidden" role="progressbar" aria-label="診断の進み具合" aria-valuetext={isPrefs ? 'すべて回答済み' : `${step}/${total}問目`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={isPrefs ? total : step}>
           <div className="h-full bg-blue-600 rounded-full transition-all duration-300" style={{ width: `${((isPrefs ? total : step) / total) * 100}%` }} />
@@ -128,13 +131,13 @@ function QuizScreen(props: {
       {!isPrefs ? (
         <>
           {/* 質問の行数が違っても回答ボタンの位置が動かないよう、PCでは3行ぶんの高さを確保して上から並べる */}
-          <div className="pt-8 lg:pt-12 lg:min-h-[14.5rem] lg:text-center lg:max-w-4xl lg:mx-auto lg:w-full">
+          <div className="pt-8 lg:min-h-[11.5rem]">
             <p className="text-sm font-bold text-blue-700" aria-live="polite">質問 {step} / {total}</p>
-            <h2 className="mt-2 text-2xl lg:mt-4 lg:text-4xl font-bold leading-snug text-navy-900">{meta.questions[index].text}</h2>
+            <h2 className="mt-2 text-2xl lg:text-3xl font-bold leading-snug text-navy-900">{meta.questions[index].text}</h2>
           </div>
           {/* スマホ：余白で回答ボタンを画面下部（親指の届く範囲）に押し下げる */}
-          <div className="flex-1 min-h-8 lg:flex-none lg:min-h-0 lg:h-4" />
-          <div className="space-y-2.5 lg:space-y-0 lg:grid lg:grid-cols-5 lg:gap-4 lg:max-w-6xl lg:mx-auto lg:w-full" role="radiogroup" aria-label={meta.questions[index].text}>
+          <div className="flex-1 min-h-8 lg:flex-none lg:min-h-0 lg:h-6" />
+          <div className="space-y-2.5" role="radiogroup" aria-label={meta.questions[index].text}>
             {meta.scale.map((label, i) => {
               const v = i + 1
               const selected = flash === v || (flash === null && answers[index] === v)
@@ -147,17 +150,18 @@ function QuizScreen(props: {
                     const g = e.currentTarget.parentElement!.querySelectorAll<HTMLElement>('[role=radio]')
                     g[(i + d + g.length) % g.length].focus()
                   }}
-                  className={`w-full min-h-13 px-4 rounded-xl border text-left font-bold flex items-center gap-3 lg:flex-col lg:justify-start lg:pt-7 lg:text-center lg:min-h-36 lg:gap-4 lg:px-2 transition active:scale-[0.99] ${selected ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-navy-300 text-navy-800 hover:bg-navy-50'}`}>
-                  <span className={`size-6 lg:size-8 rounded-full border-2 flex items-center justify-center shrink-0 ${selected ? 'border-white' : 'border-navy-400'}`}>
+                  className={`w-full min-h-13 lg:min-h-14 px-4 rounded-xl border text-left font-bold flex items-center gap-3 transition active:scale-[0.99] ${selected ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-navy-300 text-navy-800 hover:bg-navy-50'}`}>
+                  <span className={`size-6 rounded-full border-2 flex items-center justify-center shrink-0 ${selected ? 'border-white' : 'border-navy-400'}`}>
                     {selected && <span className="size-2.5 rounded-full bg-white" />}
                   </span>
-                  <span className="flex-1 lg:flex-none lg:text-base">{label}</span>
+                  <span className="flex-1">{label}</span>
+                  <span className={`flex items-end gap-0.5 h-4 ${selected ? 'opacity-90' : 'opacity-60'}`} aria-hidden>{[1,2,3,4,5].map((n) => <i key={n} style={{ height: `${n * 20}%` }} className={`w-1 rounded-sm ${n <= v ? (selected ? 'bg-white' : 'bg-blue-500') : (selected ? 'bg-white/30' : 'bg-navy-200')}`} />)}</span>
                   <kbd className={`hidden lg:inline-flex size-6 items-center justify-center rounded border text-xs font-sans ${selected ? 'border-white/60' : 'border-navy-200 text-navy-500'}`}>{v}</kbd>
                 </button>
               )
             })}
           </div>
-          <div className="mt-2 flex items-center justify-between min-h-11 lg:max-w-6xl lg:mx-auto lg:w-full">
+          <div className="mt-2 flex items-center justify-between min-h-11">
             {index > 0 ? (
               <button type="button" onClick={onBack} className="min-h-11 -ml-1 px-1 text-sm font-bold text-navy-600 inline-flex items-center hover:text-navy-900">
                 <ChevronLeft size={18} />前の質問に戻る
@@ -165,9 +169,9 @@ function QuizScreen(props: {
             ) : <span />}
             <span className="hidden lg:inline text-xs text-navy-500">キーボードの 1〜5 でも回答できます</span>
           </div>
-          {index > 0 && <div className="mt-1 pt-2 border-t border-transparent min-h-[6.2rem] lg:max-w-6xl lg:mx-auto lg:w-full" aria-hidden />}{/* 1問目の追加リンクと同じ高さ。質問ごとに回答ボタンの位置が動かないように */}
+          {index > 0 && <div className="mt-1 pt-2 border-t border-transparent min-h-[6.2rem]" aria-hidden />}{/* 1問目の追加リンクと同じ高さ。質問ごとに回答ボタンの位置が動かないように */}
           {index === 0 && (
-            <div className="mt-1 pt-2 border-t border-navy-100 flex flex-wrap gap-x-5 min-h-[6.2rem] content-start lg:max-w-6xl lg:mx-auto lg:w-full lg:justify-center">
+            <div className="mt-1 pt-2 border-t border-navy-100 flex flex-wrap gap-x-5 min-h-[6.2rem] content-start">
               <button type="button" onClick={props.onSkip} className="min-h-11 text-sm font-bold text-navy-600 inline-flex items-center gap-1.5 hover:underline">
                 <FastForward size={16} />診断をスキップして業界を見る
               </button>
@@ -211,9 +215,26 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
   }, [top?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const insight = top && topDetail && topDetail.id === top.id ? buildInsight(topDetail, axes) : null
   const topTheme = top ? industryTheme(top.id) : null
+  const [reveal, setReveal] = useState(revealPending)
+  useEffect(() => {
+    if (!reveal) return
+    if (rows && !top) { revealPending = false; setReveal(false); return } // 「近い業界なし」のときは出さない
+    if (!top) return
+    revealPending = false
+    const t = setTimeout(() => setReveal(false), 1900)
+    return () => clearTimeout(t)
+  }, [reveal, top?.id, rows]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="px-5 pt-5 pb-6 lg:px-8 lg:pt-8">
+      {reveal && top && topTheme && (
+        <button type="button" onClick={() => setReveal(false)} aria-label="結果を見る" className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white/95 backdrop-blur-sm animate-[fade-in_.3s_ease-out]">
+          <p className="text-sm font-bold text-navy-500">あなたにいちばん近い業界は</p>
+          <p className="mt-3 text-4xl lg:text-6xl font-bold animate-[pop-in_.6s_ease-out]" style={{ color: topTheme.color }}>{top.name}</p>
+          <p className="mt-3 text-2xl font-bold text-navy-800">相性 {top.score}%</p>
+          <p className="mt-8 text-xs text-navy-400">タップでスキップ</p>
+        </button>
+      )}
       <p className="text-sm font-bold text-blue-700">診断結果</p>
       <Card className="mt-2 p-5 lg:p-6 bg-gradient-to-br from-blue-50 via-white to-white border-blue-100">
         <p className="text-xs font-bold text-blue-700 tracking-wide">あなたのタイプ</p>
@@ -966,6 +987,7 @@ export default function App() {
       await flush()
       const m = await api.saveDiagnosis({ answers: draftAnswers as number[] })
       setMe(m); setLocalAxes(null); setList(null)
+      revealPending = true
       go('result')
     } catch (e) {
       onError(e)
