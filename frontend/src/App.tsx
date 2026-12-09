@@ -66,8 +66,13 @@ function SourceNote({ mode, className = '' }: { mode?: DataMode; className?: str
 // ---- はじめの画面 -------------------------------------------------------
 function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
   return (
-    <div className="flex-1 flex flex-col px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pt-16 lg:pt-20">
-      <div className="flex-1 flex flex-col w-full max-w-md mx-auto">
+    <div className="relative overflow-hidden flex-1 flex flex-col px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pt-16 lg:pt-20">
+      <div className="wf-bg" aria-hidden="true">
+        <i className="wf-orb wf-o1" /><i className="wf-orb wf-o2" /><i className="wf-orb wf-o3" />
+        <i className="wf-dot wf-d1" /><i className="wf-ring wf-d2" /><i className="wf-dot wf-d3" />
+        <i className="wf-ring wf-d4" /><i className="wf-dot wf-d5" /><i className="wf-ring wf-d6" />
+      </div>
+      <div className="relative z-10 flex-1 flex flex-col w-full max-w-md mx-auto">
         <div className="flex-1 flex flex-col items-center justify-center text-center">
           <h1><MitsukaruLogo once="welcome" layout="stack" badge iconSize={34} textClass="text-4xl !text-navy-900" /></h1>
           <p className="text-xl font-bold text-navy-800 mt-4 leading-relaxed">合う業界、数字で見つける。</p>
