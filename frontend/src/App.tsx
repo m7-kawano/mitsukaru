@@ -26,7 +26,7 @@ import {
 import { Check, ChevronDown, ChevronUp, Eye, EyeOff } from 'lucide-react'
 import { fmtMetric, TrendChart, ValueMap } from './charts'
 import { AskAI } from './ask'
-import { buildInsight, fitMark, industryTheme, INDUSTRY_ORDER, personType, ScoreGauge, topAnswers } from './insight'
+import { buildInsight, fitMark, gapNote, industryTheme, INDUSTRY_ORDER, personType, ScoreGauge, topAnswers } from './insight'
 
 // =====================================================================
 // 定数
@@ -296,6 +296,80 @@ function ResultScreen({ meta, me, axes, rows, mode, onFit, onAdjust, onSlide, on
   )
 }
 
+// ---- 上位3業界の比較（相性が僅差でも「何が違うのか」を見せる） -----------------------
+function CompareTop3({ items, axes, onOpen }: { items: IndustryList['items']; axes: Axes; onOpen: (id: string) => void }) {
+  const [det, setDet] = useState<Record<string, IndustryDetailData>>({})
+  const ids = items.map((i) => i.id).join(',')
+  useEffect(() => {
+    let alive = true
+    items.forEach((i) => {
+      api.getIndustry(i.id).then((d) => { if (alive) setDet((m) => ({ ...m, [i.id]: d })) }).catch(() => undefined)
+    })
+    return () => { alive = false }
+  }, [ids]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const metric = (id: string, key: string) => det[id]?.metrics.find((m) => m.key === key)?.median ?? null
+  type Row = { label: string; cells: { text: string; sub?: string; v: number | null }[]; best: 'max' | 'closest' }
+  const rows: Row[] = [
+    { label: '相性', best: 'max', cells: items.map((i) => ({ text: i.score !== null ? `${i.score}%` : '—', v: i.score })) },
+    { label: `安定性（希望${axes.stability}）`, best: 'closest', cells: items.map((i) => ({ text: `${i.stability.toFixed(1)} ${fitMark(i.stability - axes.stability)}`, v: -Math.abs(i.stability - axes.stability) })) },
+    { label: `成長性（希望${axes.growth}）`, best: 'closest', cells: items.map((i) => ({ text: `${i.growth.toFixed(1)} ${fitMark(i.growth - axes.growth)}`, v: -Math.abs(i.growth - axes.growth) })) },
+    ...([['自己資本比率', 'equity_ratio'], ['経常利益率', 'profit_margin'], ['売上の年平均成長率', 'cagr'], ['従業員数の年平均成長率', 'emp_cagr']] as const).map(([label, key]): Row => ({
+      label, best: 'max', cells: items.map((i) => { const v = metric(i.id, key); return { text: fmtMetric('pct', v) ?? (det[i.id] ? '—' : '…'), v } }),
+    })),
+  ]
+  const bestIdx = (row: Row) => {
+    const vs = row.cells.map((c) => c.v)
+    if (vs.every((v) => v === null)) return -1
+    const top = Math.max(...vs.map((v) => v ?? -Infinity))
+    return vs.indexOf(top)
+  }
+  const close = items.length >= 3 && items[0].score !== null && items[2].score !== null && items[0].score - items[2].score <= 5
+  return (
+    <Card className="mx-5 lg:mx-0 mt-3 p-4">
+      <h3 className="font-bold text-navy-900">上位3業界を並べて比べる</h3>
+      {close && (
+        <p className="mt-1 text-sm text-navy-800 leading-relaxed">上位3業界は相性の差が小さく（{items[0].score}〜{items[2].score}%）、相性だけでは決めにくい状態です。違いは、下の数字で見てください。</p>
+      )}
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[20rem] text-sm border-separate border-spacing-0">
+          <thead>
+            <tr>
+              <th className="w-[28%]" />
+              {items.map((i) => {
+                const th = industryTheme(i.id, 16)
+                return (
+                  <th key={i.id} className="pb-2 px-1 align-bottom text-left">
+                    <button type="button" onClick={() => onOpen(i.id)} className="text-left font-bold text-navy-900 leading-snug hover:underline">
+                      <span className="block h-1 rounded-full mb-1.5" style={{ background: th.color }} aria-hidden />{i.name}
+                    </button>
+                  </th>
+                )
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const b = bestIdx(row)
+              return (
+                <tr key={row.label}>
+                  <th scope="row" className="py-1.5 pr-2 text-left text-xs font-bold text-navy-600 border-t border-navy-100">{row.label}</th>
+                  {row.cells.map((c, k) => (
+                    <td key={k} className={`py-1.5 px-1 border-t border-navy-100 tabular-nums ${k === b ? 'font-bold text-navy-900 bg-blue-50' : 'text-navy-700'}`}>
+                      {c.text}{c.sub && <span className="block text-xs font-normal text-navy-500">{c.sub}</span>}
+                    </td>
+                  ))}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-xs text-navy-500 leading-relaxed">色つきは、その行でいちばん良い（安定性・成長性は、希望にいちばん近い）業界です。数字は上場企業の中央値です。◎ 近い　○ やや近い　△ 離れている</p>
+    </Card>
+  )
+}
+
 // ---- 業界の一覧 ---------------------------------------------------------
 type SortKey = 'match' | 'all' | 'stability' | 'growth'
 
@@ -340,6 +414,8 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
           <Info size={16} className="shrink-0 mt-0.5" />6業界の相性が近い値になっています。順位よりも、各業界の「あなたとの差」を見て選んでください。
         </p>
       )}
+
+      {!skipped && !list?.noMatch && axes && list && list.items.length >= 3 && <CompareTop3 items={list.items.slice(0, 3)} axes={axes} onOpen={onOpen} />}
 
       {/* 並び替え：ワンタップで切り替え */}
       <div className="mt-3 px-5 lg:px-0 flex gap-2 overflow-x-auto no-scrollbar py-0.5" role="group" aria-label="並び替え">
@@ -390,6 +466,10 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
                 <ScoreGauge label="安定性" value={r.stability} color={th.color} />
                 <ScoreGauge label="成長性" value={r.growth} color={th.color} />
               </div>
+              {showFit && axes && (() => {
+                const g = gapNote(r, axes)
+                return <p className={`relative mt-3 text-sm rounded-lg border px-3 py-1.5 ${g.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}><b>{g.ok ? '合う点' : 'ここがズレる'}</b>：{g.text}</p>
+              })()}
               <div className="relative mt-3 flex flex-wrap items-center gap-1.5">
                 {showFit && axes && (
                   <span className="text-xs font-bold rounded-md px-2 py-0.5 border" style={{ color: th.color, borderColor: `${th.color}55`, background: `${th.color}12` }}>

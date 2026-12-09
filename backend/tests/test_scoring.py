@@ -23,11 +23,12 @@ def test_axes_average_per_axis_with_reverse_items():
 
 
 def test_affinity_uses_fixed_denominator():
-    assert math.isclose(MAX_DISTANCE, 5.657, abs_tol=0.001)
+    assert MAX_DISTANCE == 3.5
     assert affinity(0) == 100
     assert affinity(MAX_DISTANCE) == 0
-    # READMEの実測値：安定5・成長2 でゲーム（4.14, 2.41付近）は83%
-    assert affinity(distance({"stability": 4.14, "growth": 2.44}, {"stability": 5, "growth": 2})) == 83
+    assert affinity(MAX_DISTANCE * 2) == 0  # 0%未満にはしない
+    # 安定5・成長2 でゲーム（4.14, 2.44付近）は72%（分母5.657のときは83%）
+    assert affinity(distance({"stability": 4.14, "growth": 2.44}, {"stability": 5, "growth": 2})) == 72
 
 
 def test_distance_not_weighted_sum(cat: Catalog):

@@ -132,5 +132,16 @@ export function ScoreGauge({ label, value, color }: { label: string; value: numb
 /** 希望との近さの記号（◎近い／○やや近い／△離れている） */
 export function fitMark(diff: number): string {
   const a = Math.abs(diff)
-  return a <= 0.5 ? '◎' : a <= 1.2 ? '○' : '△'
+  return a <= 0.5 ? '◎' : a <= 1.0 ? '○' : '△'
+}
+
+/** 一覧カード用：希望とのいちばん大きなズレを1行で（0.5以内なら「合う」） */
+export function gapNote(r: { stability: number; growth: number }, you: Axes): { ok: boolean; text: string } {
+  const rows = [
+    { label: '安定性', ind: r.stability, you: you.stability },
+    { label: '成長性', ind: r.growth, you: you.growth },
+  ].map((x) => ({ ...x, diff: x.ind - x.you }))
+  const far = [...rows].sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0]
+  if (Math.abs(far.diff) <= 0.5) return { ok: true, text: '安定性・成長性のどちらも、あなたの希望に近い' }
+  return { ok: false, text: `${far.label}が${Math.abs(far.diff).toFixed(1)}${far.diff > 0 ? '高い' : '低い'}（希望${far.you}／業界${far.ind.toFixed(1)}）` }
 }
