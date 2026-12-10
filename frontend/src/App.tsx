@@ -66,20 +66,50 @@ function SourceNote({ mode, className = '' }: { mode?: DataMode; className?: str
 }
 
 // ---- はじめの画面 -------------------------------------------------------
+// 背景：大気光（CSS）＋2軸クロスヘア（CSS）＋3重の軌道と6業界ノード（SVG）＋ガラスのしずく。スタイルは index.css の「ウェルカム画面の背景」
+const ORBITS = [
+  { r: 190, line: '', nodes: [{ a: 20, c: '#1464C9' }, { a: 200, c: '#2EB4F0' }] },
+  { r: 300, line: '3 7', nodes: [{ a: 110, c: '#2EB4F0' }, { a: 290, c: '#1464C9' }] },
+  { r: 420, line: '', nodes: [{ a: 65, c: '#1464C9' }, { a: 245, c: '#2EB4F0' }] },
+] as const
+
+function WelcomeBackdrop() {
+  return (
+    <div className="wf-bg" aria-hidden="true">
+      <div className="wf-cross" />
+      <svg className="wf-orbits" viewBox="0 0 1000 1000">
+        {ORBITS.map((o, i) => (
+          <g key={o.r} className={`wf-orbit wf-orbit-${i + 1}`}>
+            <circle cx="500" cy="500" r={o.r} fill="none" stroke="rgba(20,100,201,.14)" strokeWidth="1" strokeDasharray={o.line || undefined} />
+            {o.nodes.map((n) => {
+              const rad = (n.a * Math.PI) / 180
+              const x = 500 + o.r * Math.cos(rad), y = 500 + o.r * Math.sin(rad)
+              return (
+                <g key={n.a}>
+                  <circle cx={x} cy={y} r="11" fill="none" stroke={n.c} strokeOpacity=".35" strokeWidth="1" />
+                  <circle cx={x} cy={y} r="4.5" fill={n.c} />
+                </g>
+              )
+            })}
+          </g>
+        ))}
+      </svg>
+      {[1, 2, 3, 4, 5].map((n) => <i key={n} className={`wf-drop wf-drop-${n}`} />)}
+    </div>
+  )
+}
+
 function WelcomeScreen({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
   return (
-    <div className="relative overflow-hidden flex-1 flex flex-col px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pt-16 lg:pt-20">
-      <div className="wf-bg" aria-hidden="true">
-        <i className="wf-orb wf-o1" /><i className="wf-orb wf-o2" /><i className="wf-orb wf-o3" />
-        <i className="wf-dot wf-d1" /><i className="wf-ring wf-d2" /><i className="wf-dot wf-d3" />
-        <i className="wf-ring wf-d4" /><i className="wf-dot wf-d5" /><i className="wf-ring wf-d6" />
-      </div>
-      <div className="relative z-10 flex-1 flex flex-col w-full max-w-md mx-auto">
-        <div className="flex-1 flex flex-col items-center justify-center text-center">
+    <div className="relative overflow-hidden flex-1 flex flex-col px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pt-16 md:py-8">
+      <WelcomeBackdrop />
+      {/* スマホ：ロゴは上・ボタンは下（親指の位置）。PC（md〜）：ロゴとボタンを画面中央のひとまとまりにする */}
+      <div className="relative z-10 flex-1 flex flex-col w-full max-w-md mx-auto md:justify-center">
+        <div className="flex-1 md:flex-none flex flex-col items-center justify-center text-center">
           <h1><MitsukaruLogo once="welcome" layout="stack" badge iconSize={34} textClass="text-4xl !text-navy-900" /></h1>
-          <p className="text-xl font-bold text-navy-800 mt-4 leading-relaxed">合う業界、数字で見つける。</p>
+          <p className="text-xl md:text-2xl font-bold text-navy-800 mt-4 leading-relaxed">合う業界、数字で見つける。</p>
         </div>
-        <Btn onClick={onStart} className="w-full text-lg min-h-14 mt-8">診断する<ArrowRight size={20} /></Btn>
+        <Btn onClick={onStart} className="w-full text-lg min-h-14 mt-8 md:mt-10">診断する<ArrowRight size={20} /></Btn>
         <p className="mt-2 text-xs text-navy-500 text-center">8問・約1分</p>
         <Btn variant="ghost" onClick={onSkip} className="w-full mt-1">一覧から見る</Btn>
       </div>
