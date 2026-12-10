@@ -1,0 +1,104 @@
+/**
+ * 会社の規模感（従業員数・売上）の表示。
+ *   SizePrefChips … 希望する規模の選択（小規模／中堅／大手／こだわらない）。順位は変えない
+ *   SizeTag       … 一覧のカードに出す一言
+ *   SizeCard      … 業界紹介の「会社の規模感」。従業員数の分布を、規模帯の上に重ねて見せる
+ * 数字は業界ごとの中央値と四分位だけ。会社ごとの値は持たないので、割合は「4社に1社以下」のような幅で言う。
+ */
+import type { SizeBand, SizeInfo, SizePref } from './api'
+import { fmtMetric } from './charts'
+import { Card, Chip } from './ui'
+
+const PREF_OPTIONS: { key: SizePref; label: string }[] = [
+  { key: 'small', label: '小規模' },
+  { key: 'mid', label: '中堅' },
+  { key: 'large', label: '大手' },
+  { key: 'any', label: 'こだわらない' },
+]
+
+export function SizePrefChips({ value, onChange }: { value: SizePref | null; onChange: (v: SizePref | null) => void }) {
+  return (
+    <div className="flex gap-2 overflow-x-auto no-scrollbar py-0.5" role="group" aria-label="希望する会社の規模">
+      {PREF_OPTIONS.map((o) => <Chip key={o.key} active={value === o.key} onClick={() => onChange(value === o.key ? null : o.key)}>{o.label}</Chip>)}
+    </div>
+  )
+}
+
+/** 希望の規模帯の会社が、この業界にどれくらいいるか。希望なし・こだわらないなら null */
+export function sizeFit(size: SizeInfo | null, pref: SizePref | null): { band: SizeBand; text: string; tone: 'good' | 'weak' | 'plain' } | null {
+  if (!size || !pref || pref === 'any') return null
+  const band = size.bands.find((b) => b.key === pref)
+  if (!band) return null
+  const text = band.level === 'some' ? `${band.label}（${band.range}）の割合はこの数字からははっきりしません` : `${band.label}（${band.range}）の会社は${band.share}`
+  return { band, text, tone: band.level === 'many' ? 'good' : band.level === 'few' ? 'weak' : 'plain' }
+}
+
+const people = (v: number | null) => fmtMetric('people', v) ?? '—'
+const yen = (v: number | null) => fmtMetric('yen', v) ?? '—'
+
+export function SizeTag({ size, pref }: { size: SizeInfo | null; pref: SizePref | null }) {
+  if (!size) return null
+  const fit = sizeFit(size, pref)
+  return (
+    <div className="mt-3 text-sm leading-relaxed">
+      <p className="text-navy-700"><span className="font-bold text-navy-900">規模は{size.bandLabel}中心</span>（従業員の中央値 {people(size.employees.median)}）</p>
+      {fit && <p className={`mt-0.5 font-bold ${fit.tone === 'good' ? 'text-blue-700' : fit.tone === 'weak' ? 'text-[#9a5a1f]' : 'text-navy-600'}`}>{fit.text}</p>}
+    </div>
+  )
+}
+
+// ---- 従業員数の分布（対数目盛）。規模帯を背景にして、25〜75%の範囲と中央値を重ねる ----
+const W = 320, PAD = 8, MIN = 50, MAX = 5000, TICKS = [100, 300, 1000, 3000]
+const px = (v: number) => PAD + ((Math.log(Math.min(Math.max(v, MIN), MAX)) - Math.log(MIN)) / (Math.log(MAX) - Math.log(MIN))) * (W - PAD * 2)
+const BAND_FILL = ['#F2F8FF', '#EAF4FF', '#DCEBFB']
+
+function SizeChart({ size }: { size: SizeInfo }) {
+  const { p25, median, p75 } = size.employees
+  if (p25 === null || median === null || p75 === null) return null
+  const desc = `従業員数は中央値${people(median)}、25〜75%の範囲は${people(p25)}から${people(p75)}`
+  return (
+    <svg viewBox={`0 0 ${W} 84`} className="w-full" role="img" aria-label={desc}>
+      {size.bands.map((b, i) => {
+        const x0 = b.from ? px(b.from) : PAD, x1 = b.to ? px(b.to) : W - PAD
+        return (
+          <g key={b.key}>
+            <rect x={x0} y={14} width={x1 - x0} height={34} fill={BAND_FILL[i]} />
+            <text x={(x0 + x1) / 2} y={66} textAnchor="middle" fontSize="11" fontWeight="700" fill="#102138">{b.label}</text>
+            <text x={(x0 + x1) / 2} y={79} textAnchor="middle" fontSize="9.5" fill="#5b6b82">{b.range}</text>
+          </g>
+        )
+      })}
+      {TICKS.map((t) => <line key={t} x1={px(t)} x2={px(t)} y1={14} y2={48} stroke="#bdd0e6" strokeDasharray="2 3" />)}
+      <rect x={px(p25)} y={22} width={Math.max(px(p75) - px(p25), 2)} height={18} rx={4} fill="#1464C9" opacity={0.85} />
+      <line x1={px(median)} x2={px(median)} y1={18} y2={44} stroke="#102138" strokeWidth={3} strokeLinecap="round" />
+      <text x={px(median)} y={10} textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#102138">中央値 {people(median)}</text>
+    </svg>
+  )
+}
+
+export function SizeCard({ size, pref, onPref }: { size: SizeInfo | null; pref: SizePref | null; onPref: (v: SizePref | null) => void }) {
+  if (!size) return null
+  const { employees: e, revenue: r } = size
+  const fit = sizeFit(size, pref)
+  return (
+    <Card className="mt-4 p-4">
+      <h3 className="font-bold text-navy-900">会社の規模感</h3>
+      <p className="mt-1 text-sm text-navy-700 leading-relaxed">
+        この業界の会社は<b className="text-navy-900">{size.bandLabel}クラスが中心</b>です。ただし会社ごとの幅は大きく、同じ業界でも規模はさまざまです。
+      </p>
+      <div className="mt-3"><SizeChart size={size} /></div>
+      <p className="mt-1 text-xs text-navy-500">従業員数。青い帯が25〜75%の範囲（{people(e.p25)}〜{people(e.p75)}）{e.n !== null && `、${e.n}社`}</p>
+      {r && r.median !== null && (
+        <p className="mt-2 text-sm text-navy-700">売上の中央値 <b className="text-navy-900 tabular-nums">{yen(r.median)}</b>
+          <span className="text-xs text-navy-500">（25〜75%：{yen(r.p25)}〜{yen(r.p75)}）</span></p>
+      )}
+      <div className="mt-3 pt-3 border-t border-navy-100">
+        <p className="text-sm font-bold text-navy-900">希望する会社の規模は？</p>
+        <div className="mt-2"><SizePrefChips value={pref} onChange={onPref} /></div>
+        {fit && <p className={`mt-2 text-sm font-bold ${fit.tone === 'good' ? 'text-blue-700' : fit.tone === 'weak' ? 'text-[#9a5a1f]' : 'text-navy-700'}`}>{fit.text}</p>}
+        {pref && <p className="mt-1 text-xs text-navy-500">相性%や順位は変わりません。業界の中にどんな規模の会社がいるかを見るための目安です。</p>}
+      </div>
+      <p className="mt-2 text-xs text-navy-500 leading-relaxed">※上場会社の有価証券報告書が対象です。非上場の会社は含まれません。資本金は規模の目安にならないため使っていません。</p>
+    </Card>
+  )
+}

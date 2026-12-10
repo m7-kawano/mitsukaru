@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import {
   api, ApiError,
-  type Axes, type AxisKey, type DataMode, type FeatureId, type HomeItem, type IndustryDetail as IndustryDetailData, type IndustryList, type Me, type Meta,
+  type Axes, type AxisKey, type DataMode, type FeatureId, type HomeItem, type IndustryDetail as IndustryDetailData, type IndustryList, type Me, type Meta, type SizePref,
 } from './api'
 import {
   AppHeader, Btn, Card, Chip, ErrorState, Sheet, Sidebar, Skeleton, TermContext, Term, GLOSSARY, type NavItem, type TermKey,
@@ -31,6 +31,7 @@ import { beginReveal, isRevealActive } from './reveal'
 import { MitsukaruLogo } from './logo'
 import { DebugPanel, readDebug, setDebug } from './debug'
 import { computeHighlights, type Highlight } from './home'
+import { SizeCard, SizePrefChips, SizeTag } from './size'
 import { buildInsight, fitMark, industryTheme, INDUSTRY_ORDER, personType, ScoreGauge, topAnswers } from './insight'
 
 // =====================================================================
@@ -349,8 +350,9 @@ function CompareTop3({ items, axes, onOpen }: { items: IndustryList['items']; ax
 // ---- 業界の一覧 ---------------------------------------------------------
 type SortKey = 'match' | 'all' | 'stability' | 'growth'
 
-function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }: {
-  list: IndustryList | null; axes: Axes | null; skipped: boolean; failed: boolean; onOpen: (id: string) => void; onDiagnose: () => void; onRetry: () => void
+function ListScreen({ list, axes, skipped, failed, sizePref, onSizePref, onOpen, onDiagnose, onRetry }: {
+  list: IndustryList | null; axes: Axes | null; skipped: boolean; failed: boolean; sizePref: SizePref | null; onSizePref: (v: SizePref | null) => void
+  onOpen: (id: string) => void; onDiagnose: () => void; onRetry: () => void
 }) {
   const [sort, setSort] = useState<SortKey>(skipped ? 'all' : 'match')
   const rows = useMemo(() => {
@@ -395,6 +397,14 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
         <Chip active={sort === 'growth'} onClick={() => setSort('growth')}>成長性</Chip>
       </div>
 
+      {/* 規模の希望。順位は変えず、各カードに「希望の規模の会社が多いか」を出す */}
+      {list?.items.some((r) => r.size) && (
+        <div className="mt-3 px-5 lg:px-0">
+          <p className="text-xs font-bold text-navy-600">会社の規模の希望（順位は変わりません）</p>
+          <div className="mt-1.5"><SizePrefChips value={sizePref} onChange={onSizePref} /></div>
+        </div>
+      )}
+
       {failed && rows === null ? <ErrorState onRetry={onRetry} /> : (
       <ul className="mt-3 px-5 lg:px-0 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-4" aria-busy={rows === null} aria-label="業界の一覧">
         {rows === null && [0, 1, 2].map((i) => <li key={i}><Card className="p-4"><Skeleton lines={4} /></Card></li>)}
@@ -424,6 +434,7 @@ function ListScreen({ list, axes, skipped, failed, onOpen, onDiagnose, onRetry }
                 <ScoreGauge label="安定性" value={r.stability} color="#1464c9" />
                 <ScoreGauge label="成長性" value={r.growth} color="#2eb4f0" />
               </div>
+              <SizeTag size={r.size} pref={sizePref} />
               <p className="mt-3 text-sm font-bold text-blue-700 inline-flex items-center" aria-hidden>業界紹介を見る<ChevronRight size={18} /></p>
             </Card>
           </li>
@@ -451,7 +462,8 @@ function useIsWide() {
   return wide
 }
 
-function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, onDiagnose, autoQuestion, onAutoSent }: {
+function DetailScreen({ industryId, reloadKey, skipped, you, points, sizePref, onSizePref, onError, onDiagnose, autoQuestion, onAutoSent }: {
+  sizePref: SizePref | null; onSizePref: (v: SizePref | null) => void
   autoQuestion?: string | null; onAutoSent?: () => void
   industryId: string; reloadKey: string; skipped: boolean; you: Axes | null
   points: { id: string; name: string; stability: number; growth: number }[]; onError: (e: unknown) => void; onDiagnose: () => void
@@ -548,6 +560,8 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, onError, on
         {d.dataMode === 'provisional' && <p className="mt-2 text-xs text-amber-800">※いまは概算値です。DBにつながると、実際の集計値に切り替わります。</p>}
         <div className="mt-3 max-w-sm mx-auto"><ValueMap points={points} you={skipped ? null : you} activeId={d.id} /></div>
       </Card>
+
+      <SizeCard size={d.size} pref={sizePref} onPref={onSizePref} />
 
       {skipped && (
         <Card className="mt-4 p-4">
@@ -997,6 +1011,7 @@ export default function App() {
     }
   }
 
+  const onSizePref = (v: SizePref | null) => { patchLocal({ sizePref: v }); void save({ sizePref: v }) }
   const openIndustry = (id: string) => { setPendingAsk(null); setSelectedId(id); go('detail') }
   const askIndustry = (id: string, q: string) => { setPendingAsk({ id, q }); setSelectedId(id); go('detail') }
 
@@ -1115,9 +1130,9 @@ export default function App() {
                 <HomeScreen me={me} meta={meta} list={list} onOpen={openIndustry} onAsk={askIndustry} nextAction={{ text: nextAction.text, onClick: () => (nextAction.target === 'quiz' ? startQuiz() : go('list')) }}
                   onFeature={onFeature} onSeeResult={() => go('result')} setItems={(home) => { patchLocal({ home }); schedule('home', { home }) }} />
               )}
-              {screen === 'list' && me && <ListScreen list={list} axes={me.axes} skipped={skipped} failed={listFailed} onOpen={openIndustry} onDiagnose={startQuiz} onRetry={() => setListTry((n) => n + 1)} />}
+              {screen === 'list' && me && <ListScreen list={list} axes={me.axes} skipped={skipped} failed={listFailed} sizePref={me.state.sizePref ?? null} onSizePref={onSizePref} onOpen={openIndustry} onDiagnose={startQuiz} onRetry={() => setListTry((n) => n + 1)} />}
               {screen === 'detail' && selectedId && (
-                <DetailScreen industryId={selectedId} reloadKey={profileKey} skipped={skipped} you={axes} points={rows ?? []} onError={onError} onDiagnose={startQuiz}
+                <DetailScreen industryId={selectedId} reloadKey={profileKey} skipped={skipped} you={axes} points={rows ?? []} sizePref={me?.state.sizePref ?? null} onSizePref={onSizePref} onError={onError} onDiagnose={startQuiz}
                   autoQuestion={pendingAsk?.id === selectedId ? pendingAsk?.q : null} onAutoSent={() => setPendingAsk(null)} />
               )}
               {screen === 'settings' && me && <SettingsScreen me={me} onDelete={() => setModal('delete')} onRetake={startQuiz} />}

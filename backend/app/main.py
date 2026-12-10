@@ -27,6 +27,7 @@ from . import ask as ai, config
 from .catalog import Catalog, Industry, catalog as default_catalog
 from .schemas import AskIn, DiagnosisIn, MePatch, UserState
 from .scoring import calc_axes, clarity, match, rank
+from .size import size_info
 from .store import Store, hash_token
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -188,6 +189,8 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
             s.adjusted = body.adjusted
         if "feedback" in fields:
             s.feedback = body.feedback
+        if "sizePref" in fields:
+            s.sizePref = body.sizePref
         if "home" in fields and body.home is not None:
             if sorted(h.id for h in body.home) != sorted(["match", "retake"]):
                 raise error(400, "invalid_home", "ホームの設定が正しくありません。")
@@ -221,6 +224,7 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
             "tags": r["industry"]["tags"], "feature": r["industry"]["feature"],
             "stability": r["industry"]["stability"], "growth": r["industry"]["growth"],
             "rank": r["rank"], "tie": r["tie"],
+            "size": size_info(r["industry"]),
             "score": r["match"]["score"] if r["match"] else None, "reason": r["match"]["reason"] if r["match"] else None,
         } for r in rows], **extra, **cat.source()}
 
@@ -234,6 +238,7 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
             "fit": i["fit"], "caution": i["caution"],
             "stability": i["stability"], "growth": i["growth"], "stabilityN": i["stabilityN"], "growthN": i["growthN"],
             "metrics": i["metrics"], "trend": i["trend"],
+            "size": size_info(i),
             "match": None if ctx.state.skipped else match(i, axes_of(ctx.state), cat),
             "ask": {"mode": ai.mode(), "starters": ai.starters(i)},
             **cat.source(),
