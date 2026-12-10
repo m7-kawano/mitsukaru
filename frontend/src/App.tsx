@@ -31,6 +31,7 @@ import { beginReveal, isRevealActive } from './reveal'
 import { MitsukaruLogo } from './logo'
 import { DebugPanel, readDebug, setDebug } from './debug'
 import { computeHighlights, type Highlight } from './home'
+import { readStage2, Stage2Ads } from './stage2'
 import { SizeCard, SizeFitLine, SizePrefChips, SizeTag } from './size'
 import { buildInsight, fitMark, industryTheme, INDUSTRY_ORDER, personType, ScoreGauge, topAnswers } from './insight'
 
@@ -563,6 +564,7 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, sizePref, o
       </Card>
 
       <SizeCard size={d.size} pref={sizePref} onPref={onSizePref} />
+      {readStage2() === '1' && <Stage2Ads size={d.size} pref={sizePref} />}
 
       {skipped && (
         <Card className="mt-4 p-4">
