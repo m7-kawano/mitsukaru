@@ -31,7 +31,7 @@ import { beginReveal, isRevealActive } from './reveal'
 import { MitsukaruLogo } from './logo'
 import { DebugPanel, readDebug, setDebug } from './debug'
 import { computeHighlights, type Highlight } from './home'
-import { SizeCard, SizePrefChips, SizeTag } from './size'
+import { SizeCard, SizeFitLine, SizePrefChips, SizeTag } from './size'
 import { buildInsight, fitMark, industryTheme, INDUSTRY_ORDER, personType, ScoreGauge, topAnswers } from './insight'
 
 // =====================================================================
@@ -420,6 +420,7 @@ function ListScreen({ list, axes, skipped, failed, sizePref, onSizePref, onOpen,
                   <p className="text-xs font-bold text-navy-500 flex items-center gap-2 flex-wrap">
                     <span className="size-2 rounded-full" style={{ background: th.color }} aria-hidden />
                     {r.rank !== null && !list?.noMatch ? <span className={best ? 'text-blue-700' : ''}>{r.tie ? `同着${r.rank}位` : `${r.rank}位`}</span> : null}
+                    <SizeTag size={r.size} />
                   </p>
                   <h3 className="mt-1 text-xl font-bold text-navy-900 leading-snug">
                     <button type="button" onClick={() => onOpen(r.id)} className="text-left after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none">{r.name}</button>
@@ -434,7 +435,7 @@ function ListScreen({ list, axes, skipped, failed, sizePref, onSizePref, onOpen,
                 <ScoreGauge label="安定性" value={r.stability} color="#1464c9" />
                 <ScoreGauge label="成長性" value={r.growth} color="#2eb4f0" />
               </div>
-              <SizeTag size={r.size} pref={sizePref} />
+              <SizeFitLine size={r.size} pref={sizePref} />
               <p className="mt-3 text-sm font-bold text-blue-700 inline-flex items-center" aria-hidden>業界紹介を見る<ChevronRight size={18} /></p>
             </Card>
           </li>
