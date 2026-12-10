@@ -31,3 +31,5 @@ TZ = ZoneInfo("Asia/Tokyo")
 
 # 「業界にAIで質問」：1人が1時間に送れる質問の数（APIの使いすぎ防止）。キーは環境変数 ANTHROPIC_API_KEY（ここには書かない）
 ASK_PER_HOUR = int(os.environ.get("MITSUKARU_ASK_PER_HOUR", "30"))
+# サーバー全体の1日の上限（日本時間で日付が変わると戻る）。Cookieを消して回数を戻す使い方でも、APIの費用が増え続けないようにする
+ASK_PER_DAY = int(os.environ.get("MITSUKARU_ASK_PER_DAY", "300"))

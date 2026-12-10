@@ -33,7 +33,11 @@ function AnswerBody({ text }: { text: string }) {
 }
 const MAX_LEN = 200
 
-export function AskAI({ industryId, industryName, companyCount, starters }: { industryId: string; industryName: string; companyCount: number | null; mode?: AskMode; starters: string[] }) {
+export function AskAI({ industryId, industryName, companyCount, starters, autoQuestion, onAutoSent }: {
+  industryId: string; industryName: string; companyCount: number | null; mode?: AskMode; starters: string[]
+  /** ホームのチップから来たとき：この質問を自動で送る（ユーザーがチップを押した場合だけ） */
+  autoQuestion?: string | null; onAutoSent?: () => void
+}) {
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -43,6 +47,10 @@ export function AskAI({ industryId, industryName, companyCount, starters }: { in
   const [searching, setSearching] = useState(false)
 
   useEffect(() => () => abortRef.current?.abort(), [])  // 画面を離れたら、進行中の回答を止める
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const autoDone = useRef(false)
+  const autoTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(autoTimer.current), [])
 
   useEffect(() => {
     if (first.current) { first.current = false; return }
@@ -55,7 +63,7 @@ export function AskAI({ industryId, industryName, companyCount, starters }: { in
     abortRef.current?.abort()  // 回答の途中で別の質問が来たら、前の回答は止める
     const ac = new AbortController()
     abortRef.current = ac
-    const history: ChatTurn[] = msgs.filter((m) => !m.error && !m.streaming).map(({ role, content }) => ({ role, content }))
+    const history: ChatTurn[] = msgs.filter((m) => !m.error && !m.streaming).map(({ role, content }) => ({ role, content })).slice(-6)
     // 回答欄を先に作り、届いた分だけ書き足していく
     setMsgs((m) => [...m.filter((x) => !x.streaming), { role: 'user', content: q }, { role: 'assistant', content: '', streaming: true }]); setText(''); setBusy(true); setSearching(false)
     const patch = (f: (m: Msg) => Msg) => setMsgs((all) => all.map((m, i) => (i === all.length - 1 ? f(m) : m)))
@@ -85,8 +93,21 @@ export function AskAI({ industryId, industryName, companyCount, starters }: { in
     } finally { if (abortRef.current === ac) { setBusy(false); setSearching(false) } }
   }
 
+  useEffect(() => {
+    if (!autoQuestion || autoDone.current) return
+    autoDone.current = true
+    onAutoSent?.()
+    // 画面が出そろってから、質問ボックスまでスクロールして送信
+    autoTimer.current = window.setTimeout(() => {
+      wrapRef.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+      void send(autoQuestion)
+    }, 250)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoQuestion])
+
   const basis = `金融庁 EDINET 集計データ${companyCount != null ? `（${companyCount}社）` : ''}をもとに回答`
   return (
+    <div ref={wrapRef} className="scroll-mt-16">
     <Card className="mt-4 p-4 !bg-[#f2f8ff] !border-[#d0e4fa]">
       <div className="flex items-start gap-2">
         <h3 className="flex-1 font-bold text-navy-900 flex items-center gap-1.5"><Sparkles size={18} className="text-blue-600" />気になることを聞く</h3>
@@ -160,5 +181,6 @@ export function AskAI({ industryId, industryName, companyCount, starters }: { in
         </button>
       </form>
     </Card>
+    </div>
   )
 }

@@ -5,10 +5,13 @@
  */
 import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronUp, Play, X } from 'lucide-react'
-import { motion, ms, QuizProgress, RevealOverlay } from './motion'
+import { motion, ms, QuizProgress } from './motion'
+import { playRevealDemo } from './reveal'
 import { ScoreGauge } from './insight'
 import { ValueMap, type MapPoint } from './charts'
 import { Skeleton } from './ui'
+import { playOpening } from './opening'
+import { getLogoVariant, MitsukaruLogo, setLogoVariant, type LogoVariant } from './logo'
 
 const KEY = 'mk_debug'
 
@@ -66,11 +69,12 @@ function MockAnswer({ run }: { run: number }) {
 export function DebugPanel({ onClose, onScreenReplay, onToast }: { onClose: () => void; onScreenReplay: () => void; onToast: () => void }) {
   const [open, setOpen] = useState(true)
   const [slow, setSlow] = useState(false)
-  const [reveal, setReveal] = useState(0) // 0=非表示、1以上=再生中
   const [ratio, setRatio] = useState(0)
   const [gaugeKey, setGaugeKey] = useState(1)
   const [aiRun, setAiRun] = useState(0)
   const [loadKey, setLoadKey] = useState(1)
+  const [logoV, setLogoV] = useState<LogoVariant>(getLogoVariant)
+  const [logoRun, setLogoRun] = useState(1)
   const timers = useState<number[]>(() => [])[0]
 
   // スロー再生：JSの待ち時間は ms() の倍率で、CSSアニメ／トランジションは再生速度で遅くする
@@ -102,7 +106,6 @@ export function DebugPanel({ onClose, onScreenReplay, onToast }: { onClose: () =
 
   return (
     <>
-      {reveal > 0 && <RevealOverlay key={reveal} typeName="成長・挑戦型" topName="ITコンサル・DX支援" score={60} onDone={() => setReveal(0)} />}
       <div className="fixed z-[60] right-2 bottom-24 lg:right-3 lg:bottom-12 w-[min(21rem,calc(100vw-1rem))] rounded-2xl border border-navy-200 bg-white/90 backdrop-blur shadow-lg text-navy-900" role="region" aria-label="アニメーション再生（開発用）">
         <div className="flex items-center gap-1 pl-3 pr-1 py-1">
           <span className="flex-1 text-xs font-bold text-navy-600">アニメ再生（開発用）</span>
@@ -115,7 +118,20 @@ export function DebugPanel({ onClose, onScreenReplay, onToast }: { onClose: () =
         </div>
         {open && (
           <div className="px-3 pb-2 max-h-[60dvh] overflow-y-auto">
-            <Row label="診断後の発表演出" onPlay={() => setReveal((n) => n + 1)} />
+            <Row label="ロゴ" onPlay={() => setLogoRun((n) => n + 1)}>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex rounded-lg border border-navy-200 overflow-hidden" role="group" aria-label="ロゴの案">
+                  {(['A', 'B', 'C'] as const).map((k) => (
+                    <button key={k} type="button" aria-pressed={logoV === k} onClick={() => { setLogoV(k); setLogoVariant(k); setLogoRun((n) => n + 1) }}
+                      className={`min-h-8 px-3 text-xs font-bold ${logoV === k ? 'bg-blue-600 text-white' : 'bg-white text-navy-700'}`}>{k}</button>
+                  ))}
+                </div>
+                <span className="text-xs text-navy-500">{{ A: 'フォーカス', B: '探索パルス', C: 'マグネット' }[logoV]}</span>
+                <span className="ml-auto pr-2"><MitsukaruLogo variant={logoV} replay={logoRun} iconSize={22} textClass="text-lg" /></span>
+              </div>
+            </Row>
+            <Row label="ファーストビュー・オープニング演出" onPlay={() => playOpening({ force: true, debug: true })} />
+            <Row label="診断後の発表演出（青流体×ファインダー）" onPlay={() => playRevealDemo()} />
             <Row label="進行バー" onPlay={playProgress}>
               <div className="flex items-center gap-2"><QuizProgress ratio={ratio} now={ratio * 8} total={8} valuetext={`${ratio * 100}%`} /><span className="w-12 text-right text-xs tabular-nums text-navy-600">{ratio * 100}%</span></div>
             </Row>

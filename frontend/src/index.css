@@ -84,3 +84,80 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-radius
 
 /* ---- 横向きスマホ・ノッチ端末で内容が隠れないように ---- */
 .safe-x { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+
+/* ---- ロゴ：登場アニメーション（0.7〜0.9秒）。要素の幅・高さは変えない ---- */
+@keyframes logo-focus { from { opacity: 0; transform: scale(1.06); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes logo-dot-pop { 0% { transform: scale(0); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes logo-ring { from { transform: scale(.7); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
+@keyframes logo-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes logo-char { from { transform: translateY(var(--dy)); opacity: 0; } to { transform: none; opacity: 1; } }
+.logo-a .logo-body, .logo-a .logo-text { animation: logo-focus .55s cubic-bezier(.22, 1, .36, 1) both; animation-delay: var(--logo-d, 0s); }
+.logo-a .logo-dot { animation: logo-dot-pop .25s ease-out .55s both; animation-delay: calc(var(--logo-d, 0s) + .55s); }
+.logo-b .logo-ring { animation: logo-ring .75s ease-out both; animation-delay: var(--logo-d, 0s); }
+.logo-b .logo-body, .logo-b .logo-text { animation: logo-fade .75s ease-out both; animation-delay: var(--logo-d, 0s); }
+.logo-c .logo-body { animation: logo-char .35s cubic-bezier(.22, 1, .36, 1) both; animation-delay: var(--logo-d, 0s); --dy: 6px; }
+.logo-c .logo-char { animation: logo-char .35s cubic-bezier(.22, 1, .36, 1) both; }
+.logo:is(:hover, :active) .logo-dot { animation: logo-dot-pop .25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .logo *, .logo-ring { animation: none !important; } .logo-ring { display: none; } }
+
+/* ---- ウェルカム画面の背景（純CSS＋インラインSVG。JSなし） ----
+   1. .wf-bg      大気光：輪郭のない大きな放射状ライトを左右に敷く（blurは使わない）
+   2. .wf-cross   安定性×成長性の2軸：極細の十字線。中央（ロゴの裏）は抜き、外へ向けて薄れる
+   3. .wf-orbits  3重の同心軌道と6業界ノード。外周ほどゆっくり周回（90〜160秒）
+   4. .wf-drop    ガラス調のしずく。左右の余白で7〜12秒周期にふわふわ
+   --cy は背景の中心の高さ。スマホではロゴが上寄りなので少し上げる */
+.wf-bg {
+  --cy: 40%;
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 80% at 8% 45%, rgba(20,100,201,.07), transparent 70%),
+    radial-gradient(ellipse 70% 80% at 94% 55%, rgba(46,180,240,.10), transparent 70%);
+}
+.wf-cross {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(rgba(20,100,201,.11), rgba(20,100,201,.11)) 50% 0 / 1px 100% no-repeat,
+    linear-gradient(rgba(20,100,201,.11), rgba(20,100,201,.11)) 0 var(--cy) / 100% 1px no-repeat;
+  -webkit-mask-image: radial-gradient(circle at 50% var(--cy), transparent 0, transparent 170px, #000 420px, transparent 82%);
+  mask-image: radial-gradient(circle at 50% var(--cy), transparent 0, transparent 170px, #000 420px, transparent 82%);
+}
+.wf-orbits {
+  position: absolute; left: 50%; top: var(--cy); width: 1000px; height: 1000px; margin: -500px 0 0 -500px;
+  transform: scale(.62);
+  -webkit-mask-image: radial-gradient(closest-side, #000 60%, transparent 98%);
+  mask-image: radial-gradient(closest-side, #000 60%, transparent 98%);
+}
+.wf-orbit { transform-box: view-box; transform-origin: 50% 50%; animation: wf-spin var(--d) linear infinite; }
+.wf-orbit-1 { --d: 90s; }
+.wf-orbit-2 { --d: 125s; animation-direction: reverse; }
+.wf-orbit-3 { --d: 160s; }
+@keyframes wf-spin { to { transform: rotate(360deg); } }
+
+.wf-drop {
+  position: absolute; display: block; width: var(--sz); height: var(--sz); border-radius: 9999px;
+  background: radial-gradient(circle at 30% 26%, rgba(255,255,255,.95) 0 9%, rgba(255,255,255,0) 28%),
+              radial-gradient(circle at 50% 50%, rgba(214,238,255,.55), rgba(140,205,245,.38));
+  border: 1px solid rgba(255,255,255,.8);
+  box-shadow: 0 6px 16px rgba(20,100,201,.10), inset 0 -4px 8px rgba(46,180,240,.16);
+  animation: wf-bob var(--d) ease-in-out infinite; animation-delay: var(--dl);
+}
+.wf-drop-1 { --sz: 38px; --d: 9s;  --dl: -3s; left: 7%;  top: 20%; }
+.wf-drop-2 { --sz: 20px; --d: 7s;  --dl: -5s; left: 16%; top: 68%; }
+.wf-drop-3 { --sz: 42px; --d: 11s; --dl: -8s; right: 8%; top: 26%; }
+.wf-drop-4 { --sz: 24px; --d: 8s;  --dl: -2s; right: 15%; top: 70%; }
+.wf-drop-5 { --sz: 18px; --d: 12s; --dl: -6s; right: 5%;  top: 50%; }
+@keyframes wf-bob { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -14px, 0); } }
+
+/* スマホ：軌道は小さく控えめに、しずくは3つだけ */
+@media (max-width: 767px) {
+  .wf-orbits { opacity: .8; }
+  .wf-drop-2, .wf-drop-5 { display: none; }
+  .wf-drop { transform-origin: center; scale: .8; }
+  .wf-drop-1 { left: 6%; top: 12%; } .wf-drop-3 { right: 7%; top: 18%; } .wf-drop-4 { right: 10%; top: 84%; }
+}
+/* PC：ロックアップは画面中央なので、背景の中心も中央。軌道は原寸で見せる */
+@media (min-width: 768px) {
+  .wf-bg { --cy: 50%; }
+  .wf-orbits { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .wf-orbit, .wf-drop { animation: none !important; } }

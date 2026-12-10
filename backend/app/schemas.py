@@ -8,6 +8,7 @@ AxisKey = Literal["stability", "growth"]
 AXIS_KEYS: tuple[str, ...] = ("stability", "growth")
 N_QUESTIONS = 8  # 診断の質問数（安定性4・成長性4。data/meta.json の questions と同じ数）
 FeatureId = Literal["match", "retake"]
+SizePref = Literal["small", "mid", "large", "any"]  # 会社の規模の希望（any＝こだわらない）
 
 
 class Axes(BaseModel):
@@ -34,6 +35,7 @@ class UserState(BaseModel):
     diagnosed: bool = False  # 診断を終えた、またはスキップした
     skipped: bool = False  # 診断をスキップした（相性スコアは出さない）
     home: list[HomeItem] = Field(default_factory=lambda: [h.model_copy() for h in DEFAULT_HOME])
+    sizePref: Optional[SizePref] = None  # 規模感の希望。順位には使わず、業界の中の会社の幅を見せるために使う
 
     @model_validator(mode="before")
     @classmethod
@@ -71,6 +73,7 @@ class MePatch(BaseModel):
     adjusted: Optional[Axes] = None
     feedback: Optional[Literal["fit", "adjust"]] = None
     home: Optional[list[HomeItem]] = None
+    sizePref: Optional[SizePref] = None
 
 
 class ChatTurn(BaseModel):

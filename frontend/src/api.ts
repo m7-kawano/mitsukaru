@@ -10,6 +10,8 @@ export type AxisKey = 'stability' | 'growth'
 export type Axes = Record<AxisKey, number>
 export type FeatureId = 'match' | 'retake'
 /** db＝DBから取得 / snapshot＝DBの保存済みの控え / provisional＝概算値（DBにも控えにもつながらないとき） */
+/** 会社の規模の希望（any＝こだわらない）。順位には使わず、業界の中の会社の幅を見せるために使う */
+export type SizePref = 'small' | 'mid' | 'large' | 'any'
 export type DataMode = 'db' | 'snapshot' | 'provisional'
 
 export interface HomeItem { id: FeatureId; visible: boolean }
@@ -20,6 +22,7 @@ export interface UserState {
   diagnosed: boolean
   skipped: boolean
   home: HomeItem[]
+  sizePref: SizePref | null
 }
 export interface Me {
   exists: true
@@ -45,8 +48,14 @@ export interface IndustryListItem {
   id: string; name: string; companyCount: number | null; tags: string[]; feature: string
   stability: number; growth: number
   rank: number | null; tie: boolean
+  size: SizeInfo | null
   score: number | null; reason: string | null
 }
+/** 規模帯ごとの会社の多さ。四分位から言える範囲だけ（level＝多い／一部／少ない、share＝言い回し） */
+export interface SizeBand { key: 'small' | 'mid' | 'large'; label: string; range: string; from: number; to: number | null; level: 'many' | 'some' | 'few'; share: string }
+export interface SizeSpread { p25: number | null; median: number | null; p75: number | null; n: number | null }
+/** 業界の規模感（従業員数・売上の分布）。従業員数が取れない場合は null */
+export interface SizeInfo { employees: SizeSpread; revenue: SizeSpread | null; band: SizeBand['key']; bandLabel: string; bands: SizeBand[] }
 export interface IndustryList {
   items: IndustryListItem[]
   /** 1位でも相性が低い：「志向に近い業界が見つかりませんでした」を出す */
@@ -70,6 +79,7 @@ export interface IndustryDetail {
   metrics: IndustryMetric[]
   trend: Record<string, TrendPoint[]>
   match: IndustryMatch | null
+  size: SizeInfo | null
   /** 「AIに聞く」：いま使えるモード（ai＝AIで回答／rule＝データから組み立てる）と、最初に出す質問例 */
   ask: { mode: AskMode; starters: string[] }
   source: string; referenceNote: string; dataMode: DataMode
@@ -91,18 +101,25 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+const TIMEOUT_MS = 25_000, ASK_TIMEOUT_MS = 30_000
+
+async function request<T>(method: string, path: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promise<T> {
   let res: Response
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), timeoutMs) // 応答が来ないとき（Renderの起動待ちなど）に画面が固まらないように
   try {
     res = await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-Mitsukaru-Client': 'web' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: ctl.signal,
     })
   } catch {
+    clearTimeout(timer)
     throw new ApiError(0, 'network', 'サーバーに接続できません。通信環境を確認して、もう一度お試しください。')
   }
+  clearTimeout(timer)
   if (res.status === 204) return undefined as T
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
@@ -171,14 +188,14 @@ export const api = {
   saveDiagnosis: (body: { answers: number[] }) => request<Me>('PUT', '/me/diagnosis', body),
   /** 診断をスキップして業界一覧を見る */
   skipDiagnosis: () => request<Me>('PUT', '/me/skip'),
-  updateMe: (patch: Partial<Pick<UserState, 'adjusted' | 'feedback' | 'home'>>) => request<Me>('PATCH', '/me', patch),
+  updateMe: (patch: Partial<Pick<UserState, 'adjusted' | 'feedback' | 'home' | 'sizePref'>>) => request<Me>('PATCH', '/me', patch),
   deleteAll: () => request<void>('DELETE', '/me'),
 
   // ---- 業界データ（サーバー側：DB → 控え → 概算値の順） ----
   getIndustries: () => request<IndustryList>('GET', '/industries'),
   /** 業界のデータだけを根拠にAIが答える（AIが使えないときはルールベース。どちらかが reply.mode に入る） */
   askIndustry: (id: string, question: string, history: ChatTurn[]) =>
-    request<AskReply>('POST', `/industries/${encodeURIComponent(id)}/ask`, { question, history }),
+    request<AskReply>('POST', `/industries/${encodeURIComponent(id)}/ask`, { question, history }, ASK_TIMEOUT_MS),
   askIndustryStream: askStream,
   getIndustry: (id: string) => request<IndustryDetail>('GET', `/industries/${encodeURIComponent(id)}`),
 }

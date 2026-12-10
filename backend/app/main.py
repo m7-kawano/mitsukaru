@@ -28,6 +28,7 @@ from . import ask as ai, config
 from .catalog import Catalog, Industry, catalog as default_catalog
 from .schemas import AskIn, DiagnosisIn, MePatch, UserState
 from .scoring import calc_axes, clarity, match, rank
+from .size import size_info
 from .store import Store, hash_token
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -50,6 +51,7 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
     store = store or Store(config.DB_PATH)
     last_purge = {"t": 0.0}
     asks: dict[str, list[float]] = {}  # 利用者ごとの質問時刻（APIの使いすぎ防止。再起動で消える）
+    daily = {"day": "", "n": 0}  # サーバー全体の今日の質問数（再起動で消える）
 
     def purge_if_due() -> None:
         if time.monotonic() - last_purge["t"] > 3600:
@@ -188,6 +190,8 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
             s.adjusted = body.adjusted
         if "feedback" in fields:
             s.feedback = body.feedback
+        if "sizePref" in fields:
+            s.sizePref = body.sizePref
         if "home" in fields and body.home is not None:
             if sorted(h.id for h in body.home) != sorted(["match", "retake"]):
                 raise error(400, "invalid_home", "ホームの設定が正しくありません。")
@@ -221,6 +225,7 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
             "tags": r["industry"]["tags"], "feature": r["industry"]["feature"],
             "stability": r["industry"]["stability"], "growth": r["industry"]["growth"],
             "rank": r["rank"], "tie": r["tie"],
+            "size": size_info(r["industry"]),
             "score": r["match"]["score"] if r["match"] else None, "reason": r["match"]["reason"] if r["match"] else None,
         } for r in rows], **extra, **cat.source()}
 
@@ -234,6 +239,7 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
             "fit": i["fit"], "caution": i["caution"],
             "stability": i["stability"], "growth": i["growth"], "stabilityN": i["stabilityN"], "growthN": i["growthN"],
             "metrics": i["metrics"], "trend": i["trend"],
+            "size": size_info(i),
             "match": None if ctx.state.skipped else match(i, axes_of(ctx.state), cat),
             "ask": {"mode": ai.mode(), "starters": ai.starters(i)},
             **cat.source(),
@@ -250,7 +256,13 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
         recent = [t for t in asks.get(ctx.uid, []) if now - t < 3600]
         if len(recent) >= config.ASK_PER_HOUR:
             raise error(429, "too_many_asks", "質問が多すぎます。少し時間をおいてから、もう一度お試しください。")
+        today = datetime.now(config.TZ).date().isoformat()
+        if daily["day"] != today:
+            daily["day"], daily["n"] = today, 0
+        if daily["n"] >= config.ASK_PER_DAY:
+            raise error(429, "too_many_asks", "本日の質問の受付は上限に達しました。明日またお試しください。")
         asks[ctx.uid] = recent + [now]
+        daily["n"] += 1
         me = None
         if not ctx.state.skipped:
             axes = axes_of(ctx.state)
@@ -267,6 +279,7 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
         r = ai.answer(i, q, [t.model_dump() for t in body.history], me)
         if r["fellBack"]:  # AIの失敗は利用回数に数えない
             asks[ctx.uid] = recent
+            daily["n"] = max(0, daily["n"] - 1)
         return {**r, "source": ai.SOURCE, "dataMode": cat.mode()}
 
     @app.post("/api/industries/{industry_id}/ask/stream")
@@ -281,6 +294,7 @@ def create_app(store: Optional[Store] = None, cat: Catalog = default_catalog) ->
                     if ev["type"] == "done":
                         if ev.get("fellBack"):
                             asks[ctx.uid] = recent
+                            daily["n"] = max(0, daily["n"] - 1)
                         ev = {**ev, "source": ai.SOURCE, "dataMode": cat.mode()}
                     yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
             except GeneratorExit:

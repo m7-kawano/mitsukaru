@@ -70,6 +70,12 @@ def test_rate_limit(snap_client, monkeypatch):
     assert [ask_it(snap_client, "安定してる？").status_code for _ in range(3)] == [200, 200, 429]
 
 
+def test_daily_limit_is_server_wide(snap_client, monkeypatch):
+    diagnose(snap_client)
+    monkeypatch.setattr(config, "ASK_PER_DAY", 2)
+    assert [ask_it(snap_client, "安定してる？").status_code for _ in range(3)] == [200, 200, 429]
+
+
 class FakeResp:
     def __init__(self, text: str):
         self.body = json.dumps({"content": [{"type": "text", "text": text}]}).encode()
