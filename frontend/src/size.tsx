@@ -8,7 +8,7 @@
 import type { ReactNode } from 'react'
 import type { SizeBand, SizeInfo, SizePref } from './api'
 import { fmtMetric } from './charts'
-import { Chip, Section } from './ui'
+import { Section } from './ui'
 
 const PREF_OPTIONS: { key: SizePref; label: string }[] = [
   { key: 'small', label: '小規模' },
@@ -19,8 +19,13 @@ const PREF_OPTIONS: { key: SizePref; label: string }[] = [
 
 export function SizePrefChips({ value, onChange }: { value: SizePref | null; onChange: (v: SizePref | null) => void }) {
   return (
-    <div className="flex gap-2 overflow-x-auto no-scrollbar py-0.5" role="group" aria-label="希望する会社の規模">
-      {PREF_OPTIONS.map((o) => <Chip key={o.key} active={value === o.key} onClick={() => onChange(value === o.key ? null : o.key)}>{o.label}</Chip>)}
+    <div className="grid grid-cols-[1fr_1fr_1fr_1.5fr] gap-0.5 p-[3px] rounded-[10px] bg-[#EEF4FA] max-w-md" role="group" aria-label="希望する会社の規模">
+      {PREF_OPTIONS.map((o) => (
+        <button key={o.key} type="button" aria-pressed={value === o.key} onClick={() => onChange(value === o.key ? null : o.key)}
+          className={`min-h-10 px-1 rounded-lg text-sm whitespace-nowrap transition-colors ${value === o.key ? 'bg-white text-blue-600 font-semibold shadow-[0_1px_2px_rgba(16,33,56,0.08)]' : 'text-navy-500 hover:text-navy-900'}`}>
+          {o.label}
+        </button>
+      ))}
     </div>
   )
 }

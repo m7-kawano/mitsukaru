@@ -18,7 +18,7 @@ import {
   type Axes, type AxisKey, type DataMode, type FeatureId, type HomeItem, type IndustryDetail as IndustryDetailData, type IndustryList, type Me, type Meta, type SizePref,
 } from './api'
 import {
-  AppHeader, Btn, Card, Chip, Disclosure, ErrorState, Section, Sheet, Sidebar, Skeleton, TermContext, Term, GLOSSARY, type NavItem, type TermKey,
+  AppHeader, AskChip, Btn, Card, Chip, Disclosure, ErrorState, Section, Sheet, Sidebar, Skeleton, TermContext, Term, GLOSSARY, type NavItem, type TermKey,
 } from './ui'
 import { fmtMetric, METRIC_SUB, TrendChart, ValueMap } from './charts'
 import { AskAI } from './ask'
@@ -256,11 +256,11 @@ function ResultScreen({ meta, me, axes, rows, onFit, onAdjust, onSlide, onReset,
             <ul className="mt-4 divide-y divide-[#E2EBF5] border-y border-[#E2EBF5]" aria-label="相性の高い業界">
               {rows.items.slice(0, 3).map((x) => (
                 <li key={x.id}>
-                  <button type="button" onClick={() => onOpen(x.id)} className="w-full min-h-14 px-1 flex items-center gap-3 text-left hover:bg-[#F2F8FF] transition-colors">
+                  <button type="button" onClick={() => onOpen(x.id)} className="group w-full min-h-14 px-1 flex items-center gap-3 text-left cursor-pointer hover:bg-[#EFF6FF] transition-colors">
                     <span className="size-2 rounded-full shrink-0" style={{ background: industryTheme(x.id).color }} aria-hidden />
                     <span className="flex-1 font-bold text-navy-900">{x.name}</span>
                     {x.score !== null && <span className="text-xl font-bold tabular-nums text-blue-600">{x.score}<span className="text-xs text-navy-500">%</span></span>}
-                    <ChevronRight size={18} className="text-navy-400" />
+                    <ChevronRight size={18} className="text-blue-600 transition-transform group-hover:translate-x-[3px]" />
                   </button>
                 </li>
               ))}
@@ -438,7 +438,7 @@ function ListScreen({ list, axes, skipped, failed, sizePref, onSizePref, onOpen,
           return (
           <li key={r.id}>
             {/* カード全体をタップできる。見出しの中のボタンが「リンク」になるので、読み上げでも業界名で探せる */}
-            <Card className={`relative h-full p-5 transition hover:border-navy-300 focus-within:ring-2 focus-within:ring-blue-600 ${best ? '!bg-[#f2f8ff] !border-[#bdd8fa]' : ''}`}>
+            <Card className={`group relative h-full p-5 transition focus-within:ring-2 focus-within:ring-blue-600 hover:!border-[#93C0F5] ${best ? '!bg-[#f2f8ff] !border-[#bdd8fa]' : ''}`}>
               <div className="flex items-start gap-3">
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-bold text-navy-500 flex items-center gap-2 flex-wrap">
@@ -460,7 +460,7 @@ function ListScreen({ list, axes, skipped, failed, sizePref, onSizePref, onOpen,
                 <ScoreGauge label="成長性" value={r.growth} color="#2eb4f0" />
               </div>
               <SizeFitLine size={r.size} pref={sizePref} />
-              <p className="mt-3 text-sm font-bold text-blue-700 inline-flex items-center" aria-hidden>業界紹介を見る<ChevronRight size={18} /></p>
+              <p className="mt-3 text-sm font-semibold text-blue-600 inline-flex items-center" aria-hidden>業界紹介を見る<ChevronRight size={18} className="transition-transform group-hover:translate-x-[3px]" /></p>
             </Card>
           </li>
         )})}
@@ -496,19 +496,21 @@ function DetailSkeleton() {
 /** 業界紹介の末尾に置く、前後の業界への移動（画面に固定せず、ページの最後に静かに置く） */
 function IndustryPager({ prev, next, onOpen }: { prev?: { id: string; name: string }; next?: { id: string; name: string }; onOpen: (id: string) => void }) {
   if (!prev && !next) return null
-  const cell = 'min-h-14 px-3 py-2 rounded-xl hover:bg-[#F2F8FF] transition-colors'
+  const btn = 'group min-h-14 px-[18px] py-3 rounded-[10px] border border-[#C8DCF5] bg-white transition-colors hover:bg-blue-50 hover:border-blue-600 lg:min-w-[200px]'
+  const name = 'block font-semibold text-blue-600 leading-snug'
+  const slide = 'inline-block transition-transform'
   return (
-    <nav className="mt-12 pt-5 border-t border-[#E2EBF5] grid grid-cols-2 gap-3" aria-label="前後の業界">
+    <nav className="mt-12 pt-5 border-t border-[#E2EBF5] grid grid-cols-2 gap-3 lg:flex lg:justify-between" aria-label="前後の業界">
       {prev ? (
-        <button type="button" onClick={() => onOpen(prev.id)} className={`${cell} text-left`}>
-          <span className="block text-xs font-bold text-navy-500">← 前の業界</span>
-          <span className="block font-bold text-navy-900 leading-snug">{prev.name}</span>
+        <button type="button" onClick={() => onOpen(prev.id)} className={`${btn} text-left`}>
+          <span className="block text-xs text-navy-500">前の業界</span>
+          <span className={name}><span aria-hidden className={`${slide} group-hover:-translate-x-[3px]`}>←</span> {prev.name}</span>
         </button>
       ) : <span />}
       {next ? (
-        <button type="button" onClick={() => onOpen(next.id)} className={`${cell} text-right`}>
-          <span className="block text-xs font-bold text-navy-500">次の業界 →</span>
-          <span className="block font-bold text-navy-900 leading-snug">{next.name}</span>
+        <button type="button" onClick={() => onOpen(next.id)} className={`${btn} text-right`}>
+          <span className="block text-xs text-navy-500">次の業界</span>
+          <span className={name}>{next.name} <span aria-hidden className={`${slide} group-hover:translate-x-[3px]`}>→</span></span>
         </button>
       ) : <span />}
     </nav>
@@ -789,12 +791,7 @@ function HomeScreen({ me, meta, list, nextAction, onFeature, onSeeResult, onOpen
         <Section title="気になる動向をAIに聞いてみる">
           <ul className="mt-3 flex flex-col lg:flex-row lg:flex-wrap gap-2">
             {asks.map(({ r, q }) => (
-              <li key={r.id}>
-                <button type="button" onClick={() => onAsk(r.id, q)}
-                  className="w-full min-h-11 px-4 py-2 rounded-full border border-[#BDD8FA] bg-white text-left text-sm font-bold text-blue-800 hover:bg-blue-50 active:bg-blue-100 transition">
-                  {q}
-                </button>
-              </li>
+              <li key={r.id}><AskChip onClick={() => onAsk(r.id, q)}>{q}</AskChip></li>
             ))}
           </ul>
         </Section>

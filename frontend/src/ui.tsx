@@ -64,6 +64,17 @@ export function Chip({ active, onClick, children }: { active: boolean; onClick: 
   )
 }
 
+/** 質問の例：押すとAIに聞く。白地・青の細枠・青字・末尾の矢印で「押せる」ことを示すピル型ボタン */
+export function AskChip({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick}
+      className="group min-h-11 px-3.5 py-2 rounded-full border border-[#C8DCF5] bg-white text-left text-sm font-medium text-blue-600 inline-flex items-center gap-1.5 transition-colors hover:bg-blue-50 hover:border-blue-600 active:bg-blue-100">
+      <span className="min-w-0">{children}</span>
+      <span aria-hidden className="shrink-0 text-xs transition-transform group-hover:translate-x-[3px]">→</span>
+    </button>
+  )
+}
+
 /** 小さな選択肢（条件の詳細設定などで使う） */
 export function Segmented<T extends string | number>({ value, options, onChange, label }: {
   value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string

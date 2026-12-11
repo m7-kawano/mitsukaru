@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { RotateCcw, Send } from 'lucide-react'
 import { api, ApiError, type AskMode, type AskStreamEvent, type ChatTurn } from './api'
-import { Card } from './ui'
+import { AskChip, Card } from './ui'
 
 interface Msg extends ChatTurn { mode?: AskMode; fellBack?: boolean; error?: boolean; links?: { url: string; title: string }[]; streaming?: boolean }
 
@@ -121,12 +121,7 @@ export function AskAI({ industryId, industryName, companyCount, starters, autoQu
 
       {msgs.length === 0 && (
         <div className="mt-3 flex flex-col lg:flex-row lg:flex-wrap gap-2" role="group" aria-label="質問の例">
-          {starters.map((s) => (
-            <button key={s} type="button" onClick={() => void send(s)}
-              className="min-h-11 px-4 py-2 rounded-2xl border border-blue-200 bg-white text-left text-sm font-bold text-blue-800 hover:bg-blue-50 active:bg-blue-100 disabled:opacity-50">
-              {s}
-            </button>
-          ))}
+          {starters.map((s) => <AskChip key={s} onClick={() => void send(s)}>{s}</AskChip>)}
         </div>
       )}
 
