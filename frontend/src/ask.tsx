@@ -11,12 +11,14 @@ interface Msg extends ChatTurn { mode?: AskMode; fellBack?: boolean; error?: boo
 
 /** 「EDINET…をもとに回答」の言い直しは、質問エリア上部の1行と重複するので、回答の中からは文単位で取り除く */
 function dropBasis(line: string): string {
-  return (line.match(/[^。]+。?/g) ?? []).filter((s) => !(/EDINET/.test(s) && /(もとに|基づ)/.test(s))).join('').trim()
+  const mark = line.startsWith('※') ? '※' : ''
+  const kept = ((mark ? line.slice(1) : line).match(/[^。]+。?/g) ?? []).filter((s) => !(/EDINET/.test(s) && /(もとに|基づ)/.test(s))).join('').trim()
+  return kept && mark + kept
 }
 
 /** 回答の本文：「結論：」→「・」の根拠 → 「※」の注意、の形に整えて表示する（形式に従っていない回答は、そのまま段落で表示） */
 function AnswerBody({ text }: { text: string }) {
-  const lines = text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('出典')).map(dropBasis).filter((l) => l && l !== '※')
+  const lines = text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('出典')).map(dropBasis).filter(Boolean)
   const head = lines.find((l) => l.startsWith('結論'))
   const bullets = lines.filter((l) => /^[・•\-－]/.test(l))
   const notes = lines.filter((l) => l.startsWith('※'))
