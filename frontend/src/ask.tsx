@@ -3,7 +3,7 @@
  * この業界のデータ（DB／控え）だけを根拠に答える。どのモードで答えたか（AI／データから自動作成）は、回答ごとに必ず表示する。
  */
 import { useEffect, useRef, useState } from 'react'
-import { Bot, Database, RotateCcw, Send, Sparkles, User } from 'lucide-react'
+import { RotateCcw, Send } from 'lucide-react'
 import { api, ApiError, type AskMode, type AskStreamEvent, type ChatTurn } from './api'
 import { Card } from './ui'
 
@@ -105,22 +105,19 @@ export function AskAI({ industryId, industryName, companyCount, starters, autoQu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoQuestion])
 
-  const basis = `金融庁 EDINET 集計データ${companyCount != null ? `（${companyCount}社）` : ''}をもとに回答`
+  const basis = `EDINET集計${companyCount != null ? `（${companyCount}社）` : ''}をもとに回答。データにないことは推測しません`
   return (
     <div ref={wrapRef} className="scroll-mt-16">
-    <Card className="mt-4 p-4 !bg-[#f2f8ff] !border-[#d0e4fa]">
+    <Card className="mt-8 p-4 !bg-[#f2f8ff] !border-[#d0e4fa]">
       <div className="flex items-start gap-2">
-        <h3 className="flex-1 font-bold text-navy-900 flex items-center gap-1.5"><Sparkles size={18} className="text-blue-600" />気になることを聞く</h3>
+        <h3 className="flex-1 font-bold text-navy-900">気になることを聞く</h3>
         {msgs.length > 0 && (
           <button type="button" onClick={() => setMsgs([])} className="shrink-0 -my-1 min-h-11 px-2 text-xs font-bold text-navy-600 inline-flex items-center gap-1 hover:text-navy-900">
             <RotateCcw size={14} />やり直す
           </button>
         )}
       </div>
-      <p className="mt-1 text-xs text-navy-600 leading-relaxed flex items-start gap-1.5">
-        <Database size={14} className="shrink-0 mt-0.5 text-blue-600" />
-        <span>{basis}。データにないことは「分からない」と答えます。</span>
-      </p>
+      <p className="mt-1 text-xs text-navy-600 leading-relaxed">{basis}</p>
 
       {msgs.length === 0 && (
         <div className="mt-3 flex flex-col lg:flex-row lg:flex-wrap gap-2" role="group" aria-label="質問の例">
@@ -137,31 +134,22 @@ export function AskAI({ industryId, industryName, companyCount, starters, autoQu
         <ul className="mt-3 space-y-3" aria-live="polite">
           {msgs.map((m, i) => (
             <li key={i} className={`flex gap-2 ${m.role === 'user' ? 'flex-row-reverse' : ''}`}>
-              <span className={`shrink-0 size-8 rounded-full flex items-center justify-center ${m.role === 'user' ? 'bg-navy-800 text-white' : 'bg-blue-100 text-blue-700'}`} aria-hidden>
-                {m.role === 'user' ? <User size={16} /> : <Bot size={16} />}
-              </span>
-              <div className={`min-w-0 max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed break-words ${
+              <div className={`min-w-0 max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed break-words ${
                 m.role === 'user' ? 'bg-navy-800 text-white whitespace-pre-line' : m.error ? 'bg-red-50 text-red-800 border border-red-200' : 'bg-white border border-navy-100 text-navy-900'}`}>
                 {m.role === 'assistant' && m.streaming && !m.content && !(searching && i === msgs.length - 1) && (
-                  <span className="flex items-center gap-1 py-1" aria-label="回答を作っています">
-                    {[0, 1, 2].map((n) => <span key={n} className="size-2 rounded-full bg-navy-300 animate-pulse" style={{ animationDelay: `${n * 150}ms` }} />)}
-                  </span>
+                  <span className="text-xs text-navy-500">回答を作っています…</span>
                 )}
                 {m.role === 'assistant' && m.streaming && searching && i === msgs.length - 1 && (
                   <p className="text-xs text-navy-500 mb-1">最新情報を検索中...</p>
                 )}
                 {m.role === 'assistant' && !m.error ? <AnswerBody text={m.content} /> : m.content}
-                {m.role === 'assistant' && m.streaming && m.content && <span className="inline-block w-0.5 h-4 ml-0.5 align-middle bg-blue-600 animate-pulse" aria-hidden />}
                 {m.role === 'assistant' && !m.error && !m.streaming && m.links && m.links.length > 0 && (
                   <p className="mt-2 text-xs text-navy-500 break-words">参考リンク：{m.links.map((l, k) => (
                     <span key={l.url}>{k > 0 && ' ／ '}<a href={l.url} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">{l.title}</a></span>
                   ))}</p>
                 )}
                 {m.role === 'assistant' && !m.error && !m.streaming && (
-                  <span className="mt-2.5 pt-2 border-t border-navy-100 flex items-center gap-1.5 text-xs text-navy-500">
-                    <Database size={12} className="shrink-0" />{basis}
-                    {m.mode === 'ai' && <span className="ml-auto shrink-0 rounded px-1.5 py-0.5 bg-blue-50 text-blue-700 font-bold">AI</span>}
-                  </span>
+                  m.mode === 'ai' && <span className="mt-2 flex justify-end"><span className="rounded px-1.5 py-0.5 bg-blue-50 text-blue-700 text-xs font-bold">AI</span></span>
                 )}
               </div>
             </li>

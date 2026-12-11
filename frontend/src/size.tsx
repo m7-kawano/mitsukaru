@@ -5,9 +5,10 @@
  *   SizeCard      … 業界紹介の「会社の規模感」。従業員数の分布を、規模帯の上に重ねて見せる
  * 数字は業界ごとの中央値と四分位だけ。会社ごとの値は持たないので、割合は「4社に1社以下」のような幅で言う。
  */
+import type { ReactNode } from 'react'
 import type { SizeBand, SizeInfo, SizePref } from './api'
 import { fmtMetric } from './charts'
-import { Card, Chip } from './ui'
+import { Chip, Section } from './ui'
 
 const PREF_OPTIONS: { key: SizePref; label: string }[] = [
   { key: 'small', label: '小規模' },
@@ -46,7 +47,7 @@ export function SizeTag({ size }: { size: SizeInfo | null }) {
 export function SizeFitLine({ size, pref }: { size: SizeInfo | null; pref: SizePref | null }) {
   const fit = sizeFit(size, pref)
   if (!fit) return null
-  return <p className={`mt-3 text-sm font-bold ${fit.tone === 'good' ? 'text-blue-700' : fit.tone === 'weak' ? 'text-[#9a5a1f]' : 'text-navy-600'}`}>{fit.text}</p>
+  return <p className={`mt-3 text-sm font-bold ${fit.tone === 'good' ? 'text-blue-700' : fit.tone === 'weak' ? 'text-[#5a6b82]' : 'text-navy-600'}`}>{fit.text}</p>
 }
 
 // ---- 従業員数の分布（対数目盛）。規模帯を背景にして、25〜75%の範囲と中央値を重ねる ----
@@ -78,29 +79,29 @@ function SizeChart({ size }: { size: SizeInfo }) {
   )
 }
 
-export function SizeCard({ size, pref, onPref }: { size: SizeInfo | null; pref: SizePref | null; onPref: (v: SizePref | null) => void }) {
+/** 業界紹介の「会社の規模感」。長い注釈は、呼び出し側がアコーディオン（children）に入れて渡す */
+export function SizeCard({ size, pref, onPref, children }: { size: SizeInfo | null; pref: SizePref | null; onPref: (v: SizePref | null) => void; children?: ReactNode }) {
   if (!size) return null
   const { employees: e, revenue: r } = size
   const fit = sizeFit(size, pref)
   return (
-    <Card className="mt-4 p-4">
-      <h3 className="font-bold text-navy-900">会社の規模感</h3>
+    <Section title="会社の規模感">
       <p className="mt-1 text-sm text-navy-700 leading-relaxed">
-        この業界の会社は<b className="text-navy-900">{size.bandLabel}クラスが中心</b>です。ただし会社ごとの幅は大きく、同じ業界でも規模はさまざまです。
+        この業界の会社は<b className="text-navy-900">{size.bandLabel}クラスが中心</b>です。会社ごとの幅は大きく、規模はさまざまです。
       </p>
       <div className="mt-3"><SizeChart size={size} /></div>
-      <p className="mt-1 text-xs text-navy-500">従業員数。青い帯が25〜75%の範囲（{people(e.p25)}〜{people(e.p75)}）{e.n !== null && `、${e.n}社`}</p>
+      <p className="mt-1 text-xs text-navy-500">従業員数。青い帯が25〜75%の範囲（{people(e.p25)}〜{people(e.p75)}）</p>
       {r && r.median !== null && (
         <p className="mt-2 text-sm text-navy-700">売上の中央値 <b className="text-navy-900 tabular-nums">{yen(r.median)}</b>
           <span className="text-xs text-navy-500">（25〜75%：{yen(r.p25)}〜{yen(r.p75)}）</span></p>
       )}
-      <div className="mt-3 pt-3 border-t border-navy-100">
+      <div className="mt-4">
         <p className="text-sm font-bold text-navy-900">希望する会社の規模は？</p>
         <div className="mt-2"><SizePrefChips value={pref} onChange={onPref} /></div>
-        {fit && <p className={`mt-2 text-sm font-bold ${fit.tone === 'good' ? 'text-blue-700' : fit.tone === 'weak' ? 'text-[#9a5a1f]' : 'text-navy-700'}`}>{fit.text}</p>}
-        {pref && <p className="mt-1 text-xs text-navy-500">相性%や順位は変わりません。業界の中にどんな規模の会社がいるかを見るための目安です。</p>}
+        {fit && <p className={`mt-2 text-sm font-bold ${fit.tone === 'good' ? 'text-blue-700' : fit.tone === 'weak' ? 'text-[#5a6b82]' : 'text-navy-700'}`}>{fit.text}</p>}
+        <p className="mt-1.5 text-xs text-navy-500">※ 相性順位には混ぜません</p>
       </div>
-      <p className="mt-2 text-xs text-navy-500 leading-relaxed">※上場会社の有価証券報告書が対象です。非上場の会社は含まれません。資本金は規模の目安にならないため使っていません。</p>
-    </Card>
+      {children && <div className="mt-4">{children}</div>}
+    </Section>
   )
 }

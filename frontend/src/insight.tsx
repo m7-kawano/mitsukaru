@@ -2,26 +2,21 @@
  * 見せ方の部品：業界ごとのテーマカラー／診断のタイプ名／効いた質問／「あなたの答え→この業界」の文章。
  * 数字の計算（相性・スコア）はサーバー側のまま。ここは表示用の言い換えだけを行う。
  */
-import type { ReactNode } from 'react'
-import { Blocks, Briefcase, Clapperboard, Cloud, Gamepad2, Network, Building2 } from 'lucide-react'
 import type { Axes, IndustryMetric, Meta, TrendPoint } from './api'
 import { fmtMetric } from './charts'
 
-// ---- 業界ごとのテーマカラー・アイコン -----------------------------------------
-export interface Theme { color: string; icon: ReactNode }
-
-const THEMES: Record<string, { color: string; Icon: typeof Building2 }> = {
-  it_consulting: { color: '#6b6f9c', Icon: Briefcase },
-  it_web_saas: { color: '#4f7f9a', Icon: Cloud },
-  it_infra: { color: '#4b8077', Icon: Network },
-  it_sier: { color: '#a8793f', Icon: Blocks },
-  entertainment: { color: '#a85a73', Icon: Clapperboard },
-  game: { color: '#7a6a9e', Icon: Gamepad2 },
+// ---- 業界ごとの識別色（ブランドの青×スレートの範囲で、6業界を見分ける） -----------------------
+const COLORS: Record<string, string> = {
+  it_consulting: '#1464c9',
+  it_web_saas: '#2eb4f0',
+  it_infra: '#46566d',
+  it_sier: '#0e4fa1',
+  entertainment: '#7f92aa',
+  game: '#5cc6f5',
 }
 
-export function industryTheme(id: string, size = 20): Theme {
-  const t = THEMES[id] ?? { color: '#2563eb', Icon: Building2 }
-  return { color: t.color, icon: <t.Icon size={size} strokeWidth={1.9} /> }
+export function industryTheme(id: string): { color: string } {
+  return { color: COLORS[id] ?? '#1464c9' }
 }
 
 /** 一覧の「すべて」の並び順（サーバーの順位とは別に、いつも同じ順で見られる） */

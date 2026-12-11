@@ -5,7 +5,7 @@
  *   ?stage2=0      … 解除
  * 会社名・人数・集計はすべて架空のサンプル。実在の会社・学校とは関係ない。
  */
-import type { SizeInfo, SizePref } from './api'
+import type { SizePref } from './api'
 import { Card } from './ui'
 
 const KEY = 'mk_stage2'
@@ -40,7 +40,7 @@ const SAMPLES: Record<'small' | 'mid' | 'large', { n: string; size: string; text
   ],
 }
 
-export function Stage2Ads({ size, pref }: { size: SizeInfo | null; pref: SizePref | null }) {
+export function Stage2Ads({ pref }: { pref: SizePref | null }) {
   const key = pref === 'small' || pref === 'large' ? pref : 'mid'
   const band = BAND_LABEL[key]
   return (
@@ -63,7 +63,6 @@ export function Stage2Ads({ size, pref }: { size: SizeInfo | null; pref: SizePre
       ))}
       <p className="mt-3 rounded-lg border border-[#dfe8f2] bg-white p-3 text-xs text-navy-900 leading-relaxed">
         <b>企業が掲載費を払っている広告枠です。相性%・業界の順位には影響しません。</b>掲載がない会社が劣る、という意味でもありません。
-        {size && <span className="text-navy-500">（この業界の規模感は上の「会社の規模感」が出典：金融庁 EDINET）</span>}
       </p>
       <p className="mt-2 text-xs text-navy-500"><a className="underline text-blue-700" href="?stage2=school">第1段階：学校向け画面のイメージを見る</a>　<a className="underline text-blue-700" href="?stage2=0">将来イメージを閉じる</a></p>
     </section>
@@ -89,8 +88,8 @@ export function SchoolPreview() {
             <h3 className="font-bold">最も相性の高かった業界の分布</h3>
             {DIST.map(([n, v]) => (
               <div key={n} className="mt-2 flex items-center gap-3 text-sm">
-                <span className="w-32 shrink-0">{n}</span>
-                <span className="h-3.5 rounded bg-[#2EB4F0]" style={{ width: `${v * 20}px` }} />
+                <span className="w-28 shrink-0">{n}</span>
+                <span className="h-3.5 rounded bg-[#2EB4F0]" style={{ width: `${v * 14}px` }} />
                 <span>{v}人</span>
               </div>
             ))}

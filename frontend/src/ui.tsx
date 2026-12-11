@@ -7,7 +7,7 @@
  *  - PC（幅1024px以上）：左にメニュー、本文は2列。キーボードでも操作できる。
  */
 import { createContext, useContext, useEffect, useRef, type KeyboardEvent as _KE, type ReactNode, type CSSProperties } from 'react'
-import { Check, ChevronLeft, CircleHelp, RefreshCw, WifiOff, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, CircleHelp, RefreshCw, WifiOff, X } from 'lucide-react'
 import { MitsukaruLogo } from './logo'
 
 export const GLOSSARY = {
@@ -116,12 +116,26 @@ export function ErrorState({ message = '読み込めませんでした。通信�
   )
 }
 
-/** データの出どころの注記（以前は画面下に常時固定。スマホの本文を広くするため、各ページの末尾に移動） */
-export function DataNote({ className = '' }: { className?: string }) {
+/** 開閉できる補足（詳しい説明をたたんでおく）。開閉の矢印だけがアイコン */
+export function Disclosure({ summary, children }: { summary: ReactNode; children: ReactNode }) {
   return (
-    <p className={`text-xs leading-relaxed text-navy-500 ${className}`}>
-      ※業界の数字はEDINETからの集計です（一部は準備中）。6軸の特徴は暫定値です。
-    </p>
+    <details className="group border-t border-[#E2EBF5]">
+      <summary className="min-h-11 flex items-center justify-between gap-2 cursor-pointer select-none text-sm font-bold text-navy-600 list-none [&::-webkit-details-marker]:hidden">
+        <span>{summary}</span>
+        <ChevronDown size={16} className="shrink-0 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="pb-3 text-xs text-navy-600 leading-relaxed space-y-2">{children}</div>
+    </details>
+  )
+}
+
+/** ページ面に直接置く区切り：箱で囲まず、広めの縦余白と細い水平線で分ける */
+export function Section({ title, children, className = '' }: { title?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={`mt-9 pt-9 border-t border-[#E2EBF5] ${className}`}>
+      {title && <h3 className="font-bold text-navy-900">{title}</h3>}
+      {children}
+    </section>
   )
 }
 
