@@ -2,7 +2,7 @@
 会社の規模感（従業員数・売上）。
 
 業界ごとの従業員数・売上の分布（中央値・25%点・75%点）から、
-  - 業界の規模の目安（小規模／中堅／大手のどのあたりが中心か）
+  - 業界の規模の目安（小規模／中規模／大規模のどのあたりが中心か）
   - 規模帯ごとの会社が、その業界にどれくらいいそうか（希望との照らし合わせは画面側。希望は絞り込みにも順位にも使わない）
 を出す。マッチング（安定性・成長性の距離）には混ぜず、「業界の中の会社の幅」を見せるために使う。
 
@@ -14,14 +14,14 @@
 
 from typing import Any, Optional
 
-# 従業員数での区切り（人）。小規模 < SMALL_MAX ≤ 中堅 < LARGE_MIN ≤ 大手
+# 従業員数での区切り（人）。小規模 < SMALL_MAX ≤ 中規模 < LARGE_MIN ≤ 大規模
 SMALL_MAX = 300
 LARGE_MIN = 1000
 
 BANDS: list[dict[str, Any]] = [
     {"key": "small", "label": "小規模", "range": "〜299人", "from": 0, "to": SMALL_MAX},
-    {"key": "mid", "label": "中堅", "range": "300〜999人", "from": SMALL_MAX, "to": LARGE_MIN},
-    {"key": "large", "label": "大手", "range": "1,000人〜", "from": LARGE_MIN, "to": None},
+    {"key": "mid", "label": "中規模", "range": "300〜999人", "from": SMALL_MAX, "to": LARGE_MIN},
+    {"key": "large", "label": "大規模", "range": "1,000人〜", "from": LARGE_MIN, "to": None},
 ]
 
 

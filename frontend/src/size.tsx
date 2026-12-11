@@ -1,7 +1,7 @@
 /**
  * 会社の規模感（従業員数・売上）の表示。
- *   SizePrefChips … 希望する規模の選択（小規模／中堅／大手／こだわらない）。順位は変えない
- *   SizeTag       … 一覧のカードに出す小さな規模表示（小規模／中堅／大手）
+ *   SizePrefChips … 希望する規模の選択（小規模／中規模／大規模／こだわらない）。順位は変えない
+ *   SizeTag       … 一覧のカードに出す小さな規模表示（小規模／中規模／大規模）
  *   SizeCard      … 業界紹介の「会社の規模感」。従業員数の分布を、規模帯の上に重ねて見せる
  * 数字は業界ごとの中央値と四分位だけ。会社ごとの値は持たないので、割合は「4社に1社以下」のような幅で言う。
  */
@@ -12,8 +12,8 @@ import { Section } from './ui'
 
 const PREF_OPTIONS: { key: SizePref; label: string }[] = [
   { key: 'small', label: '小規模' },
-  { key: 'mid', label: '中堅' },
-  { key: 'large', label: '大手' },
+  { key: 'mid', label: '中規模' },
+  { key: 'large', label: '大規模' },
   { key: 'any', label: 'こだわらない' },
 ]
 
@@ -42,7 +42,7 @@ export function sizeFit(size: SizeInfo | null, pref: SizePref | null): { band: S
 const people = (v: number | null) => fmtMetric('people', v) ?? '—'
 const yen = (v: number | null) => fmtMetric('yen', v) ?? '—'
 
-/** 一覧カードの小さな規模表示（「中堅」など）。中央値などの数字は業界紹介のカードにだけ出す */
+/** 一覧カードの小さな規模表示（「中規模」など）。中央値などの数字は業界紹介のカードにだけ出す */
 export function SizeTag({ size }: { size: SizeInfo | null }) {
   if (!size) return null
   return <span className="rounded-full bg-navy-50 border border-navy-100 px-2 py-0.5 text-navy-600">{size.bandLabel}</span>
@@ -104,7 +104,7 @@ export function SizeCard({ size, pref, onPref, children }: { size: SizeInfo | nu
         <p className="text-sm font-bold text-navy-900">希望する会社の規模は？</p>
         <div className="mt-2"><SizePrefChips value={pref} onChange={onPref} /></div>
         {fit && <p className={`mt-2 text-sm font-bold ${fit.tone === 'good' ? 'text-blue-700' : fit.tone === 'weak' ? 'text-[#5a6b82]' : 'text-navy-700'}`}>{fit.text}</p>}
-        <p className="mt-1.5 text-xs text-navy-500">※ 相性順位には混ぜません</p>
+        <p className="mt-1.5 text-xs text-navy-500">※ 相性順位には混ぜません。従業員数の目安：{size.bands.map((b) => `${b.label} ${b.range}`).join(" ／ ")}</p>
       </div>
       {children && <div className="mt-4">{children}</div>}
     </Section>

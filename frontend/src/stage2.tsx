@@ -20,7 +20,7 @@ export function readStage2(): '' | '1' | 'school' {
   } catch { return '' }
 }
 
-const BAND_LABEL = { small: '小規模', mid: '中堅', large: '大手' } as const
+const BAND_LABEL = { small: '小規模', mid: '中規模', large: '大規模' } as const
 const RANGE = { small: '〜299人', mid: '300〜999人', large: '1,000人〜' } as const
 const SAMPLES: Record<'small' | 'mid' | 'large', { n: string; size: string; text: string }[]> = {
   small: [
@@ -47,7 +47,7 @@ export function Stage2Ads({ pref }: { pref: SizePref | null }) {
     <section className="mt-4 rounded-2xl border-2 border-dashed border-blue-600 bg-[#F2F8FF] p-4" aria-label="企業掲載の将来イメージ">
       <p className="text-xs font-bold text-amber-900 bg-amber-100 rounded px-2 py-1 inline-block">将来イメージ（架空の会社）</p>
       <div className="mt-2 flex items-center justify-between gap-2">
-        <h3 className="font-bold text-navy-900">この業界・{band}規模の会社の例</h3>
+        <h3 className="font-bold text-navy-900">この業界・{band}の会社の例</h3>
         <span className="shrink-0 rounded bg-navy-900 px-2 py-0.5 text-[11px] font-bold text-white tracking-wide">広告</span>
       </div>
       <p className="mt-1 text-xs text-navy-600">{pref && pref !== 'any' ? `希望「${band}（${RANGE[key]}）」で絞り込み` : `規模の希望が未選択のため「${band}」を表示`}・掲載企業のみ</p>
