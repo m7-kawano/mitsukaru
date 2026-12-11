@@ -29,6 +29,7 @@ import { MitsukaruLogo } from './logo'
 import { DebugPanel, readDebug, setDebug } from './debug'
 import { computeHighlights, type Highlight } from './home'
 import { readStage2, Stage2Ads } from './stage2'
+import { CONSULT_QUESTION, pointText, reasonLine, youNotes, type YouNotes } from './reason'
 import { SizeCard, SizeFitLine, SizePrefChips, SizeTag } from './size'
 import { buildInsight, fitMark, industryTheme, INDUSTRY_ORDER, personType, ScoreGauge, topAnswers } from './insight'
 
@@ -214,8 +215,8 @@ function QuizScreen(props: {
 }
 
 // ---- 診断結果 -----------------------------------------------------------
-function ResultScreen({ meta, me, axes, rows, onFit, onAdjust, onSlide, onReset, onOpen }: {
-  meta: Meta; me: Me; axes: Axes; rows: IndustryList | null; onOpen: (id: string) => void
+function ResultScreen({ meta, me, axes, rows, onFit, onAdjust, onSlide, onReset, onOpen, onConsult }: {
+  meta: Meta; me: Me; axes: Axes; rows: IndustryList | null; onOpen: (id: string) => void; onConsult: (id: string) => void
   onFit: () => void; onAdjust: () => void; onSlide: (a: Axes) => void; onReset: () => void
 }) {
   const label = (k: AxisKey) => meta.axes.find((a) => a.key === k)!.label
@@ -225,6 +226,16 @@ function ResultScreen({ meta, me, axes, rows, onFit, onAdjust, onSlide, onReset,
   const effects = topAnswers(meta, me.state.answers)
   // 診断の値から動かしたあいだは、元の回答タグ（その値の理由）が合わなくなるので隠し、手動調整中とだけ示す
   const manual = axes.stability !== me.computedAxes.stability || axes.growth !== me.computedAxes.growth
+  // おすすめ理由の1行：上位3業界の数字（EDINET中央値）を取ってきて、あなたの回答（調整中は調整後の値）と結ぶ
+  const notes = youNotes(axes, effects, manual)
+  const topItems = rows && !rows.noMatch ? rows.items.slice(0, 3) : []
+  const topKey = topItems.map((i) => i.id).join(',')
+  const [det, setDet] = useState<Record<string, IndustryDetailData>>({})
+  useEffect(() => {
+    let alive = true
+    topItems.forEach((i) => { api.getIndustry(i.id).then((d) => { if (alive) setDet((m) => ({ ...m, [i.id]: d })) }).catch(() => undefined) })
+    return () => { alive = false }
+  }, [topKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="px-5 pt-5 pb-24 lg:px-8 lg:pt-8">
@@ -259,13 +270,21 @@ function ResultScreen({ meta, me, axes, rows, onFit, onAdjust, onSlide, onReset,
                 <li key={x.id}>
                   <button type="button" onClick={() => onOpen(x.id)} className="group w-full min-h-14 px-1 flex items-center gap-3 text-left cursor-pointer hover:bg-[#EFF6FF] transition-colors">
                     <span className="size-2 rounded-full shrink-0" style={{ background: industryTheme(x.id).color }} aria-hidden />
-                    <span className="flex-1 font-bold text-navy-900">{x.name}</span>
+                    <span className="flex-1 min-w-0 py-2.5">
+                      <span className="block font-bold text-navy-900">{x.name}</span>
+                      {det[x.id] && <span className="mt-0.5 block text-xs leading-snug text-[#5A6B82]">{reasonLine(det[x.id], axes, notes)}</span>}
+                    </span>
                     {x.score !== null && <span className="text-xl font-bold tabular-nums text-blue-600">{x.score}<span className="text-xs text-navy-500">%</span></span>}
                     <ChevronRight size={18} className="text-blue-600 transition-transform group-hover:translate-x-[3px]" />
                   </button>
                 </li>
               ))}
             </ul>
+          )}
+          {rows && !rows.noMatch && rows.items.length > 0 && (
+            <button type="button" onClick={() => onConsult(rows.items[0].id)} className="mt-2 min-h-11 px-1 text-sm font-bold text-[#1464C9] hover:underline inline-flex items-center">
+              1位の業界が自分に合う理由をAIに相談する →
+            </button>
           )}
 
           <div className="mt-6">
@@ -518,10 +537,10 @@ function IndustryPager({ prev, next, onOpen }: { prev?: { id: string; name: stri
   )
 }
 
-function DetailScreen({ industryId, reloadKey, skipped, you, points, sizePref, onSizePref, onError, onDiagnose, autoQuestion, onAutoSent, prev, next, onOpen }: {
+function DetailScreen({ industryId, reloadKey, skipped, you, notes, points, sizePref, onSizePref, onError, onDiagnose, autoQuestion, onAutoSent, prev, next, onOpen }: {
   sizePref: SizePref | null; onSizePref: (v: SizePref | null) => void
   autoQuestion?: string | null; onAutoSent?: () => void
-  industryId: string; reloadKey: string; skipped: boolean; you: Axes | null
+  industryId: string; reloadKey: string; skipped: boolean; you: Axes | null; notes: YouNotes | null
   points: { id: string; name: string; stability: number; growth: number }[]; onError: (e: unknown) => void; onDiagnose: () => void
   prev?: { id: string; name: string }; next?: { id: string; name: string }; onOpen: (id: string) => void
 }) {
@@ -542,6 +561,10 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, sizePref, o
   const hasMetrics = d.metrics.length > 0
   const insight = m && !skipped && you ? buildInsight(d, you) : null
   const n = d.companyCount
+  // 合う点／ズレる点：スコア比較に、根拠になるEDINET実数を1つ添える
+  const pts = insight && notes && you ? (['stability', 'growth'] as const).map((k) => ({ label: k, ...pointText(d, k, you, notes) })) : insight?.points
+  // 診断済みなら、最初の質問チップは「私にこの業界が合う理由と注意点は？」
+  const starters = m && !skipped ? [CONSULT_QUESTION, ...d.ask.starters.slice(0, 2)] : d.ask.starters
   // 長い注釈は、規模感セクションの末尾のアコーディオンにまとめる
   const guide = (
     <Disclosure summary={`集計対象・データの見方${n !== null ? `（${n}社）` : ''}`}>
@@ -563,9 +586,9 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, sizePref, o
           </div>
         )}
       </div>
-      {insight && insight.points.length > 0 && (
+      {pts && pts.length > 0 && (
         <ul className="mt-3 flex flex-col gap-1">
-          {insight.points.map((pt) => (
+          {pts.map((pt) => (
             <li key={pt.label} className="text-sm text-navy-700">
               <b className={pt.ok ? 'text-blue-700' : 'text-navy-900'}>{pt.ok ? '合う点' : 'ズレる点'}</b>　{pt.text}
             </li>
@@ -576,7 +599,7 @@ function DetailScreen({ industryId, reloadKey, skipped, you, points, sizePref, o
       <p className="mt-1 text-navy-800 leading-relaxed whitespace-pre-line lg:max-w-3xl">{d.summary}</p>
 
       {/* ② 気になることを聞く：操作する場所なので、ここだけ箱にする */}
-      <AskAI key={d.id} industryId={d.id} industryName={d.name} companyCount={d.companyCount} starters={d.ask.starters} autoQuestion={autoQuestion} onAutoSent={onAutoSent} />
+      <AskAI key={d.id} industryId={d.id} industryName={d.name} companyCount={d.companyCount} starters={starters} autoQuestion={autoQuestion} onAutoSent={onAutoSent} />
 
       {/* ③ 数字と根拠：箱にせず、余白と細い線で区切る。左右の高さがそろうように振り分ける */}
       <div className="lg:grid lg:grid-cols-2 lg:gap-x-12 lg:items-start">
@@ -1084,6 +1107,12 @@ export default function App() {
   const prevIndustry = rows && curIdx > 0 ? rows[curIdx - 1] : undefined
   const nextIndustry = rows && curIdx >= 0 ? rows[curIdx + 1] : undefined
 
+  const detailNotes = useMemo(() => {
+    if (!meta || !me || !axes) return null
+    const manual = axes.stability !== me.computedAxes.stability || axes.growth !== me.computedAxes.growth
+    return youNotes(axes, topAnswers(meta, me.state.answers), manual)
+  }, [meta, me, axes])
+
   const nextAction = useMemo(() => {
     if (me?.state.skipped) return { text: '診断して、自分に近い業界を調べよう', target: 'quiz' as const }
     return { text: '相性の高い業界から見てみよう', target: 'list' as const }
@@ -1165,7 +1194,7 @@ export default function App() {
                   onImport={() => setToast('この機能は準備中です')} onSkip={() => void skipDiagnosis()} onFinish={() => void finishQuiz()} submitting={submitting} />
               )}
               {screen === 'result' && me && axes && (
-                <ResultScreen meta={meta} me={me} axes={axes} rows={list} onOpen={openIndustry}
+                <ResultScreen meta={meta} me={me} axes={axes} rows={list} onOpen={openIndustry} onConsult={(id) => askIndustry(id, CONSULT_QUESTION)}
                   onFit={() => { setLocalAxes(null); patchLocal({ feedback: 'fit', adjusted: null }); void save({ adjusted: null, feedback: 'fit' }) }}
                   onAdjust={() => { setLocalAxes(me.axes); patchLocal({ feedback: 'adjust' }); void save({ adjusted: me.axes, feedback: 'adjust' }) }}
                   onSlide={(a) => { setLocalAxes(a); schedule('adjusted', { adjusted: a }) }}
@@ -1177,7 +1206,7 @@ export default function App() {
               )}
               {screen === 'list' && me && <ListScreen list={list} axes={me.axes} skipped={skipped} failed={listFailed} sizePref={me.state.sizePref ?? null} onSizePref={onSizePref} onOpen={openIndustry} onDiagnose={startQuiz} onRetry={() => setListTry((n) => n + 1)} />}
               {screen === 'detail' && selectedId && (
-                <DetailScreen industryId={selectedId} reloadKey={profileKey} skipped={skipped} you={axes} points={rows ?? []} sizePref={me?.state.sizePref ?? null} onSizePref={onSizePref} onError={onError} onDiagnose={startQuiz} prev={prevIndustry} next={nextIndustry} onOpen={openIndustry}
+                <DetailScreen industryId={selectedId} reloadKey={profileKey} skipped={skipped} you={axes} notes={detailNotes} points={rows ?? []} sizePref={me?.state.sizePref ?? null} onSizePref={onSizePref} onError={onError} onDiagnose={startQuiz} prev={prevIndustry} next={nextIndustry} onOpen={openIndustry}
                   autoQuestion={pendingAsk?.id === selectedId ? pendingAsk?.q : null} onAutoSent={() => setPendingAsk(null)} />
               )}
               {screen === 'settings' && me && <SettingsScreen me={me} onDelete={() => setModal('delete')} onRetake={startQuiz} />}

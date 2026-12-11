@@ -303,3 +303,14 @@ def test_stream_search_error_continues_and_failure_not_counted(snap_client, monk
     monkeypatch.setattr(config, "ASK_PER_HOUR", 2)
     outs = [stream_events(snap_client, "安定してる？")[0].status_code for _ in range(4)]
     assert outs == [200, 200, 200, 200]
+
+
+def test_fit_reason_question_uses_diagnosis_in_rule_mode(snap_client):
+    """「私にこの業界が合う理由と注意点は？」：無関係なテンプレに落ちず、希望×数字で合う点・ズレる点を返す"""
+    diagnose(snap_client)
+    for ind in ("it_consulting", "game"):
+        r = ask_it(snap_client, "私にこの業界が合う理由と注意点は？", industry=ind)
+        a = r.json()["answer"]
+        assert r.status_code == 200 and r.json()["mode"] == "rule"
+        assert "安定性：希望" in a and "成長性：希望" in a and "自己資本比率" in a and "規模感" in a
+        assert "出典: 金融庁 EDINET" in a and "分かりません" in a  # 社風などは言えないと正直に
