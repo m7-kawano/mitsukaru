@@ -19,7 +19,8 @@ const PHRASE: Record<string, string> = {
   '早く任されたい': '早く任されたい', '伸びる分野で働きたい': '伸びる分野で働きたい', '学び続けたい': '学び続けたい',
 }
 
-export interface YouNote { quote: string; owner: string }
+/** quote／owner＝おすすめ理由の1行用。plain＝業界詳細の「安定性／成長性」行用の言い方 */
+export interface YouNote { quote: string; owner: string; plain: string }
 export type YouNotes = Record<AxisKey, YouNote>
 
 const level = (label: string, v: number) => (v >= 4 ? `${label}重視（${v}）` : v <= 2 ? `${label}は重視しない（${v}）` : `${label}はほどほど（${v}）`)
@@ -29,9 +30,12 @@ export function youNotes(axes: Axes, effects: Effect[], manual: boolean): YouNot
   const out = {} as YouNotes
   for (const { key, label } of AXES) {
     const eff = !manual && axes[key] >= 4 ? effects.find((e) => e.axis === key && e.high && PHRASE[e.label]) : undefined
+    const v = axes[key], short = label.slice(0, 2)
+    const plain = manual ? `調整した希望（${short} ${v}）`
+      : eff ? `「${PHRASE[eff.label]}」` : v >= 4 ? `「${label}重視」` : v <= 2 ? `${label}を重視しない希望` : `ほどほどの${short}志向`
     out[key] = manual
-      ? { quote: `「${level(label, axes[key])}」`, owner: '調整した' }
-      : { quote: `「${eff ? PHRASE[eff.label] : level(label, axes[key])}」`, owner: 'あなたの' }
+      ? { quote: `「${level(label, v)}」`, owner: '調整した', plain }
+      : { quote: `「${eff ? PHRASE[eff.label] : level(label, v)}」`, owner: 'あなたの', plain }
   }
   return out
 }
@@ -56,20 +60,17 @@ export function evidence(d: IndLike, key: AxisKey): Ev | null {
   return { name: '売上の年平均成長率', value, brief: `売上成長 ${value}`, clause: v >= 0 ? `売上は年平均 ${value}ペースで伸びている` : `売上は年平均 ${value}と縮んでいる` }
 }
 
-/** 業界詳細の「合う点／ズレる点」1つ分の文。実数が取れない軸は、スコア比較だけにする */
-export function pointText(d: IndLike, key: AxisKey, you: Axes, notes: YouNotes): { ok: boolean; text: string } {
+/** 業界詳細の「安定性／成長性」1行分。例：希望に近い — 「長く働きたい」に対し、自己資本比率 66.2%。実数が取れない軸は、スコア比較だけにする */
+export function pointText(d: IndLike, key: AxisKey, you: Axes, notes: YouNotes): { key: AxisKey; label: string; ok: boolean; state: string; text: string } {
   const label = AXES.find((a) => a.key === key)!.label
   const ind = d[key], diff = ind - you[key]
   const ok = Math.abs(diff) <= CLOSE
+  const state = ok ? '希望に近い' : 'やや差あり'
   const ev = evidence(d, key)
-  const score = `希望${you[key]}／業界${ind.toFixed(1)}`
-  if (!ev) return { ok, text: ok ? `${label}が近い（${score}）` : `${label}は業界のほうが${diff > 0 ? '高め' : '低め'}（${score}）` }
-  const n = notes[key]
-  return {
-    ok,
-    text: ok ? `${label}が近い（${n.owner}${n.quote} × 業界の${ev.name} ${ev.value}）`
-      : `${label}にやや差あり（希望 ${you[key]} に対し、業界の${ev.name}は ${ev.value}）`,
-  }
+  const text = ev
+    ? `${notes[key].plain}に対し、${key === 'stability' ? `${ev.name} ${ev.value}` : `売上は年平均 ${ev.value}`}`
+    : `希望${you[key]}／業界${ind.toFixed(1)}`
+  return { key, label, ok, state, text }
 }
 
 /** 診断結果の上位業界に添える、おすすめ理由の1行。近い軸があれば根拠つきで、ズレがあれば正直に書く */

@@ -562,7 +562,7 @@ function DetailScreen({ industryId, reloadKey, skipped, you, notes, points, size
   const insight = m && !skipped && you ? buildInsight(d, you) : null
   const n = d.companyCount
   // 合う点／ズレる点：スコア比較に、根拠になるEDINET実数を1つ添える
-  const pts = insight && notes && you ? (['stability', 'growth'] as const).map((k) => ({ label: k, ...pointText(d, k, you, notes) })) : insight?.points
+  const pts = insight && notes && you ? (['stability', 'growth'] as const).map((k) => (pointText(d, k, you, notes))) : insight?.points.map((x) => ({ label: x.label, ok: x.ok, state: x.ok ? '希望に近い' : 'やや差あり', text: x.text }))
   // 診断済みなら、最初の質問チップは「私にこの業界が合う理由と注意点は？」
   const starters = m && !skipped ? [CONSULT_QUESTION, ...d.ask.starters.slice(0, 2)] : d.ask.starters
   // 長い注釈は、規模感セクションの末尾のアコーディオンにまとめる
@@ -590,7 +590,7 @@ function DetailScreen({ industryId, reloadKey, skipped, you, notes, points, size
         <ul className="mt-3 flex flex-col gap-1">
           {pts.map((pt) => (
             <li key={pt.label} className="text-sm text-navy-700">
-              <b className={pt.ok ? 'text-blue-700' : 'text-navy-900'}>{pt.ok ? '合う点' : 'ズレる点'}</b>　{pt.text}
+              <b className={pt.ok ? 'text-[#1464C9]' : 'text-[#5A6B82]'}>{pt.label}</b>　<span className={pt.ok ? 'text-[#1464C9]' : 'text-[#5A6B82]'}>{pt.state}</span> — {pt.text}
             </li>
           ))}
         </ul>
