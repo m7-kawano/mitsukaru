@@ -208,10 +208,12 @@ export function AppHeader({ title, onBack }: { title: string; onBack?: () => voi
 export type NavItem<K extends string> = { key: K; label: string; icon: ReactNode; active: boolean }
 
 /** PC用：左のメニュー */
-export function Sidebar<K extends string>({ items, onNav }: { items: NavItem<K>[]; onNav: (k: K) => void }) {
+export function Sidebar<K extends string>({ items, onNav, onHome }: { items: NavItem<K>[]; onNav: (k: K) => void; onHome: () => void }) {
   return (
     <aside className="hidden lg:flex w-60 shrink-0 flex-col border-r border-navy-100 sticky top-0 h-dvh px-3 py-5 bg-white">
-      <span className="px-3"><MitsukaruLogo once="sidebar" iconSize={24} textClass="text-xl" className="!gap-2" /></span>
+      <button type="button" onClick={onHome} aria-label="ホームへ戻る" className="px-3 self-start cursor-pointer transition-opacity hover:opacity-75">
+        <MitsukaruLogo once="sidebar" iconSize={24} textClass="text-xl" className="!gap-2" />
+      </button>
       <nav className="mt-6 flex flex-col gap-1" aria-label="メインメニュー">
         {items.map((n) => (
           <button key={n.key} type="button" onClick={() => onNav(n.key)} aria-current={n.active ? 'page' : undefined}

@@ -24,6 +24,7 @@ import { fmtMetric, METRIC_SUB, TrendChart, ValueMap } from './charts'
 import { AskAI } from './ask'
 import { QuizProgress } from './motion'
 import { beginReveal, isRevealActive } from './reveal'
+import { isOpeningActive } from './opening'
 import { MitsukaruLogo } from './logo'
 import { DebugPanel, readDebug, setDebug } from './debug'
 import { computeHighlights, type Highlight } from './home'
@@ -747,7 +748,7 @@ function HomeScreen({ me, meta, list, nextAction, onFeature, onSeeResult, onOpen
             return (
               <li key={r.id}>
                 <button type="button" onClick={() => onOpen(r.id)} aria-label={`${r.name}の業界紹介を開く`}
-                  className={`w-full h-full rounded-2xl border p-5 text-left transition duration-150 hover:-translate-y-0.5 hover:shadow-md hover:shadow-blue-900/10 active:translate-y-0 active:scale-[0.99] ${best ? 'bg-[#F2F8FF] border-[#BDD8FA]' : 'bg-white border-[#dfe8f2] hover:border-navy-300'}`}>
+                  className={`group w-full h-full rounded-2xl border p-5 text-left transition duration-150 hover:-translate-y-0.5 hover:shadow-md hover:shadow-blue-900/10 hover:!border-[#93C0F5] active:translate-y-0 active:scale-[0.99] ${best ? 'bg-[#F2F8FF] border-[#BDD8FA]' : 'bg-white border-[#dfe8f2]'}`}>
                   {best && <span className="block mb-1.5 text-xs font-bold text-blue-700">いちばん近い</span>}
                   <span className="flex items-center gap-3">
                     <span className="size-2 rounded-full shrink-0" style={{ background: th.color }} aria-hidden />
@@ -763,7 +764,10 @@ function HomeScreen({ me, meta, list, nextAction, onFeature, onSeeResult, onOpen
                       </span>
                     ))}
                   </span>
-                  <span className="mt-3 block text-sm text-navy-600 leading-snug">{SHORT_FEATURE[r.id] ?? r.feature}</span>
+                  <span className="mt-3 flex items-end justify-between gap-2">
+                    <span className="text-sm text-navy-600 leading-snug">{SHORT_FEATURE[r.id] ?? r.feature}</span>
+                    <span aria-hidden className="shrink-0 font-semibold text-blue-600 transition-transform group-hover:translate-x-[3px]">→</span>
+                  </span>
                 </button>
               </li>
             )
@@ -1093,6 +1097,18 @@ export default function App() {
   if (screen === 'result') {
     bottomAction = <Btn className="flex-1 lg:flex-none lg:px-10" onClick={() => go('list')}>業界一覧を見る<ArrowRight size={18} /></Btn>
   }
+  // 画面（業界の前後移動も含む）が変わるたびに、メイン領域だけが160msで入る。最初の画面と、オープニング／診断完了演出の最中は入れない
+  const mainKey = `${screen}-${selectedId}-${debugTick}`
+  const anim = useRef({ key: '', on: false })
+  if (boot === 'ready' && anim.current.key !== mainKey) anim.current = { key: mainKey, on: anim.current.key !== '' && !isOpeningActive() && !isRevealActive() }
+
+  /** 左上のロゴ：診断済み（スキップ含む）ならホーム、そうでなければはじめの画面へ */
+  const goHome = () => {
+    if (!me?.state.diagnosed && !me?.state.skipped) return go('welcome')
+    if (screen === 'home') window.scrollTo({ top: 0, behavior: 'smooth' })
+    else go('home')
+  }
+
   const navItems: NavItem<Screen>[] = [
     { key: 'home', label: 'ホーム', icon: <House size={22} strokeWidth={1.75} />, active: screen === 'home' || screen === 'result' },
     { key: 'list', label: '業界', icon: <Building2 size={22} strokeWidth={1.75} />, active: screen === 'list' || screen === 'detail' },
@@ -1124,7 +1140,7 @@ export default function App() {
       <div className="min-h-dvh bg-slate-100 safe-x">
         <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); mainRef.current?.focus() }}>本文へ移動</a>
         <div className={`mx-auto w-full min-h-dvh bg-white flex sm:shadow-xl sm:shadow-navy-900/5 max-w-[430px] sm:max-w-[600px] md:max-w-[720px] lg:max-w-none`}>
-          {showNav && <Sidebar items={navItems} onNav={go} />}
+          {showNav && <Sidebar items={navItems} onNav={go} onHome={goHome} />}
 
           <div className="flex-1 min-w-0 min-h-dvh flex flex-col">
             {showHeader && <AppHeader title={SCREEN_TITLE[screen]} onBack={screen === 'detail' ? () => go('list') : undefined} />}
@@ -1135,7 +1151,7 @@ export default function App() {
               </div>
             )}
 
-            <main id="main" ref={mainRef} tabIndex={-1} key={`${screen}-${debugTick}`} className="anim-screen flex-1 flex flex-col">
+            <main id="main" ref={mainRef} tabIndex={-1} key={mainKey} className={`${anim.current.on ? 'anim-screen' : ''} flex-1 flex flex-col`}>
               {screen === 'welcome' && <WelcomeScreen onStart={startQuiz} onSkip={() => (me?.state.diagnosed ? go('list') : void skipDiagnosis())} />}
               {screen === 'quiz' && (
                 <QuizScreen meta={meta} index={quizIndex} answers={draftAnswers}
